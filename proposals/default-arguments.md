@@ -3,7 +3,7 @@ title: Default values of parameters
 authors: [bea4dev]
 status: draft
 issue:
-touches: [grammar.decl, fn.decl, fn.args, fmt.signature, diag.list]
+touches: [intro.experimental, grammar.decl, fn.decl, fn.args, ext.decl, ext.export, fmt.signature, cmd.pome, diag.list]
 requires: []
 related: [implementation-param-patterns, method-call]
 ---
@@ -12,7 +12,7 @@ related: [implementation-param-patterns, method-call]
 
 ## Summary
 
-A parameter of a top-level fn can have a default value. A call that leaves the parameter out passes that value.
+A parameter of a top-level fn can have a default value. A call that leaves the parameter out passes that value. It lands as the experimental feature `default-arguments`.
 
 ```emel
 fn connect(host: String, port: Int = 5432, tls: Bool = False) -> String {
@@ -59,17 +59,29 @@ param = "self" | { annotation } lower_name [ ":" type [ "=" expr ] ]
 ### Where it is not allowed
 
 - Constructors, operations of effects, handler members, the init of a handler, layers, fns of traits and impls, local fns, loop expressions and anonymous functions: a compile error (E1215). An operation is called through a capability whose handler is not known at the call, and a local fn and an anonymous function are values. The others can be added later without a change of what this proposal defines.
+- For constructors, it has to be decided first what a default value means for patterns, for a derived Decode, and for an update (`..DEFAULTS`). If it is needed, it is a proposal of its own.
+
+### The host
+
+- A parameter of an `@external` fn can have a default value, though the fn has no body. The call in Emela passes the value, and the host function receives every argument.
+- The host passes every argument to an `@export` fn. A default value has no effect there, as for a function value, and it is not part of the exported declaration.
 
 ### Public API
 
-- Adding a default value to a parameter, and adding a parameter that has one after the others, does not break calls. It changes the type of the fn when a parameter is added, so a use as a function value breaks.
-- Removing a default value breaks the calls that leave it out.
+"Comparing the public API" (`[cmd.pome]`) looks at whether a parameter has a default value, besides the types:
+
+- Removing a default value is incompatible: it breaks the calls that leave the parameter out.
+- Adding a default value to a parameter that exists is a compatible addition.
+- Adding a parameter is incompatible, as today, also with a default value. It does not break calls, but it changes the type of the fn, so a use as a function value breaks.
+- A different default value is a change of behavior, which is not compared.
 - `emela doc`, hover and signature help show the default expression as it is written.
 
 ## Diagnostics
 
 - [ ] E1215 (new): a default value on a parameter that cannot have one. The message is `a default value can be given only to a parameter of a top-level fn`.
 - [ ] E3101: the number of arguments that a fn takes is written as a range when it has default values: `` `connect` takes 1 to 3, found 0``.
+
+- [ ] E1101: in a module that does not enable the feature, the `=` after the type of a parameter is E1101 at `=`, as today, with the note of the feature and ``= help: enable it with `default-arguments = true` in the `[experimental]` of `Pome.toml`, or with `--experimental-default-arguments` `` (`[intro.experimental]`).
 
 ## Compatibility
 
@@ -81,7 +93,8 @@ Adds a form. No program that compiles now changes.
 
 - `emela-syntax`, `emela-resolve`: the default expression becomes a fn of its own without parameters and with the type parameters of the fn, whose `fails` and `uses` are empty. A call gets a call of it for each parameter that is left out.
 - `emela-fmt`, `emela doc`, hover and signature help.
-- It is implemented in `calyx-reloaded` of bea4dev/emela. The fn that a method call `x.f(...)` calls is known once the type of x is, so the arguments of each fn named `f` that has default values are made when names are resolved, and those of the one called are taken.
+- `emela publish`: the comparison of the public API.
+- It is implemented in `calyx-reloaded` of bea4dev/emela, without the experimental feature and the comparison of the public API. The fn that a method call `x.f(...)` calls is known once the type of x is, so the arguments of each fn named `f` that has default values are made when names are resolved, and those of the one called are taken.
 
 ## Alternatives
 
@@ -96,8 +109,5 @@ Adds a form. No program that compiles now changes.
 Scala, Kotlin, Swift, Python and OCaml (optional arguments) have default values with named arguments. Gleam, Rust and Elm do not, and use a record or a builder.
 
 ## Open questions
-
-- Whether it lands as an experimental feature (`[intro.experimental]`) first.
-- Whether constructors get default values in the same step.
 
 ## Decision
