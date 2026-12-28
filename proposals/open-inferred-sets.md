@@ -3,7 +3,7 @@ title: Inferred sets of a result stay open
 authors: [bea4dev]
 status: draft
 issue:
-touches: [type.inference]
+touches: [type.inference, lsp.code-action]
 requires: []
 related: []
 ---
@@ -78,6 +78,22 @@ Every type that is an instance of the new type satisfies the constraints of the 
 - A local fn, an anonymous function and a binding are not generalized (`[fn.block]`). A set in their types stays a variable of the enclosing fn, as today.
 - The R of a fn itself is a set of what the body uses, and not affected: `twice` has `uses { Tick, Tock }`.
 
+### What is shown
+
+Hover, `emela doc` and the messages show the type as it is, by the rules of `[type.inference]`: `∀ R. fn() -> Box[{ Tick, R }]`. A name that a written type parameter of the fn has is skipped, so the parameter is `R1` where the fn has an `R` of its own.
+
+### Writing the annotation
+
+`refactor.rewrite` and the quick fix of W3003 (`[lsp.code-action]`) write the inferred return type. When it, or the fails that is added with it, has generalized set type parameters, these are declared too, after the type parameters that are written, under the names that are shown:
+
+```emel
+pub fn ticking() { ... }
+pub fn ticking[R]() -> Box[{ Tick, R }] { ... }
+
+pub fn beside[R](b: Box[R]) { ... }
+pub fn beside[R, R1](b: Box[R]) -> (Box[R], Box[{ Tick, R1 }]) { ... }
+```
+
 ### Meaning
 
 None. Sets are not there at run time.
@@ -90,17 +106,21 @@ None.
 
 A program that compiles keeps compiling, since the type of today is an instance. What changes is what is shown: hover, `emela doc` and the messages show the additional parameter (`fn ticking[R]() -> Box[{ Tick, R }]`) for a pub fn without a written return type.
 
+What the quick fix of W3003 and `refactor.rewrite` write for such a fn has a type parameter list as well. The type stays the same: the written type is the one that was inferred.
+
 The inferred type of a pub fn is part of its API. Narrowing it later by writing the return type breaks callers that use the open set.
 
 ## Implementation
 
 - `emela-types` (`body/errors.rs`): find the variables that have an upper bound by following inclusions, and put the variable itself into the solution of the others. About 50 lines.
-- It is implemented in `calyx-reloaded` of bea4dev/emela.
+- `emela-driver` (`ide/actions.rs`, `insert_annotations`): declare the set type parameters that the inserted clauses have.
+- The inference is implemented in `calyx-reloaded` of bea4dev/emela. The declaration of the parameters by the code actions is not.
 
 ## Alternatives
 
 - **Compare set type arguments by inclusion.** It would need the variance of each parameter of a declaration: a set that a type takes in a parameter of a function may only shrink. It covers more, also bindings inside a fn, and is a larger change of the type system.
 - **Write the types.** Above.
+- **Leave the parameter out of what is shown**, since it says only that the fn can be combined with others. The type that is shown would then not be the type of the fn, and writing it down would change it.
 - **Quantify only when a type is written with `_` for the rest.** The fn that needs it is usually found when it is used, elsewhere.
 
 ## Prior art
@@ -108,7 +128,5 @@ The inferred type of a pub fn is part of its API. Narrowing it later by writing 
 Row-polymorphic effect systems (Koka) infer an open effect for a function, and close it when it is shown.
 
 ## Open questions
-
-- Whether hover and `emela doc` should leave out a parameter that this rule adds, since it says only that the fn can be combined with others.
 
 ## Decision

@@ -219,6 +219,7 @@ capabilities: x, y
   - It is offered for a top-level fn with a body when the range covers the fn's header (from `fn` to just before the `{` of the body). It is also offered for fns that are not pub.
   - If the return type is omitted, `-> T` is added, together with `fails E` if the inferred E is not empty. Nothing is added to a fn that writes the return type and omits fails (because E is fixed to the written fails clause, `[error.fails]`).
   - If the `uses` clause is omitted, `uses { R }` is added if the inferred R is not empty. It goes after the fails clause or the return type.
+  - When the return type or the fails clause that is added has generalized set type parameters (`[type.inference]`), they are added to the type parameters of the fn, after those that are written, or as a new list after its name: `fn ticking()` becomes `fn ticking[R]() -> Box[{ Tick, R }]`. The names are those of the displayed type, so none is that of a type parameter that the fn has. The title does not show them.
   - Hidden sets of function types in arguments (`E(f)`) are excluded from E and R. When a hidden set appears in the return type, the return type and fails are not added.
   - A clause in which a definition appears that cannot be written unqualified in this file (types and errors of other modules not listed in an import) is not added.
   - The title has the form ``Add inferred `-> Int fails NotFound` ``.

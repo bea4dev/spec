@@ -78,7 +78,7 @@ Definitions whose types are inferred (a fn without a return type, a fn whose ret
 Types are displayed as follows.
 
 - Generalized type parameters are named `A`, `B`, …, `Z` in order of appearance, and then `T26`, `T27`, …, and constraints are written on the quantifier in the form `∀ A: Ord + Show, B. T`.
-- Generalized set type parameters are named `E`, `E1`, … (errors) and `R`, `R1`, … (effects), and are listed after ordinary type parameters. A hidden set in a parameter type is displayed by the parameter name as `E(f)` and `R(f)`, and the second and later ones of the same parameter as `E(f, 2)`.
+- Generalized set type parameters are named `E`, `E1`, … (errors) and `R`, `R1`, … (effects), and are listed after ordinary type parameters. A name that a written type parameter of the definition has is skipped. A hidden set in a parameter type is displayed by the parameter name as `E(f)` and `R(f)`, and the second and later ones of the same parameter as `E(f, 2)`.
 - Empty E and R are omitted. However, inside the parameter types of a function type, omitting them would read as "anything", so `fails {}` and `uses {}` are written.
 - An effect set in a uses clause is always written with braces (`uses { A }`, `uses { A, B }`, `uses {}`), with effects first and set type parameters after them. In a set type argument of a named type, a set of one element is written as is (`Handler[E, Db]`). The `uses` clause is written after the `fails` clause.
 - `Io` is not shown in an effect set that has Async, since Async brings it (`[effect.host-access]`): `uses { Async, Io }` is shown as `uses { Async }`, and a set type argument `{ Async, Io }` as `Async`.
