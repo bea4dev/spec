@@ -1,0 +1,97 @@
+---
+title: A closure with a name takes a capability-bound value of any capability
+authors: [bea4dev]
+status: draft
+issue:
+touches: [fn.block, fn.local, type.rules, diag.list]
+requires: []
+related: [capability-type, local-fn, closure-r-by-caller]
+---
+
+# A closure with a name takes a capability-bound value of any capability
+
+## Summary
+
+A closure or a local fn whose parameter has a written capability-bound type (`type Ticket uses Desk`) takes a value of any capability of Desk, as long as it does not keep it. Today it takes those of one capability, so a closure that is given a name cannot be passed where the same closure written in place can.
+
+```emel
+type Ticket(n: Int) uses Desk
+
+fn pressed[Q](f: fn(Ticket) -> () fails {} uses { Q }) -> () uses { Q } {
+  with desk = Counter() {
+    f(desk.stamp())
+  }
+}
+
+fn main() {
+  with sum = State(0) {
+    pressed(|t| sum.update(|x| x + t.n)) # accepted today
+
+    add = |t: Ticket| sum.update(|x| x + t.n)
+    pressed(add) # today E4405
+    pressed(add)
+  }
+}
+```
+
+## Motivation
+
+- `[type.rules]` quantifies a capability-bound type in a parameter of a function type (`fn(Ticket) -> ()`), and a closure written where such a type is expected receives an unknown set. A closure without an expected type is not quantified: "the set of its parameter is an ordinary set variable decided by its uses". So `pressed(|t| ...)` compiles, and `add = |t: Ticket| ...; pressed(add)` is E4405.
+- The message says that a capability leaves a function, although nothing in the program lets it leave. Giving a name to an expression changes whether the program compiles.
+- The workaround is to write the closure at each place, or a top-level fn that takes what the closure captures as parameters. A handler of an event that two buttons share is where this is met: each press gives a ticket of its own.
+
+## Proposal
+
+### Syntax
+
+None.
+
+### Typing rules
+
+In `[type.rules]`, for a closure without an expected type and for a local fn:
+
+- When its parameters have written types that contain a capability-bound type and no capability type, each set of these types is quantified, as at a function type written with the same parameters, if the closure does not let the set leave: it is not in the type of the result, not in the error type, and not in a type fixed outside the closure.
+- Otherwise the sets are ordinary set variables decided by the uses, as today.
+- A call of a closure that is quantified takes the set of each argument, as a call of a function of a quantified type does.
+
+```emel
+same = |t: Ticket| t               # not quantified: the result has the set
+kept_n = |t: Ticket| kept.set(t.n) # quantified: only an Int is kept
+keep = |t: Ticket| kept.set(Some(t)) # not quantified
+```
+
+- The type has to be written. In `|t| ...` nothing says that t is of a capability-bound type before its uses are known.
+- A parameter of a capability type (`|c: use Db| ...`) is not affected. `[fn.loop]` relies on it for the right side of `for`.
+- Quantifying is a property of the closure, not a generalization: the closure stays monomorphic in everything else (`[fn.block]`).
+
+### Meaning
+
+None.
+
+## Diagnostics
+
+- [ ] E4405: where a closure that is not quantified is placed at a quantified function type, the help is ``= help: a closure with a name takes a value of any capability if the type of its parameter is written: `add = |t: Ticket| ...` `` when the type is not written.
+
+## Compatibility
+
+A program that compiles now keeps compiling. A closure that lets the set leave has the type that it has today. For one that does not, the set of its parameter was only in its R, and each call now takes the set of its own argument, which is at most the union that it had.
+
+## Implementation
+
+- `emela-types` (`body/lambdas.rs`): infer the closure with unknown sets, as when it is checked against a quantified type. If one of them leaves, infer the definition again with that closure not quantified.
+- A prototype is in `calyx-reloaded` of bea4dev/emela. It quantifies every closure with such a written type and reports E4405 when the set leaves, so it rejects `same` and `keep` above, which compile today. The second step is what is missing.
+
+## Alternatives
+
+- **Quantify always when the type is written** (the prototype). Simpler to state, but it rejects programs that compile now.
+- **Quantify where the closure is used.** A closure is used after it is checked, possibly several times.
+- **Generalize closures and local fns.** `[fn.block]` decides against it for all types. This proposal needs only the sets.
+- **Leave it, and change only the message.** The help could name a top-level fn. What the closure captures then has to be passed.
+
+## Prior art
+
+## Open questions
+
+- Whether the rule should hold for a parameter of a capability type too. `[fn.loop]` says today that a closure defined outside of a `for` cannot be its right side.
+
+## Decision
