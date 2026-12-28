@@ -12,7 +12,7 @@ related: [capability-type, local-fn, closure-r-by-caller]
 
 ## Summary
 
-A closure or a local fn whose parameter has a written capability-bound type (`type Ticket uses Desk`) takes a value of any capability of Desk, as long as it does not keep it. Today it takes those of one capability, so a closure that is given a name cannot be passed where the same closure written in place can.
+A closure or a local fn whose parameter has a written capability-bound type (`type Ticket uses Desk`) takes a value of any capability of Desk, as long as it does not keep it. Today all its uses together take those of one capability, so a closure that is given a name cannot be used twice where the same closure written in place at each use can.
 
 ```emel
 type Ticket(n: Int) uses Desk
@@ -28,16 +28,16 @@ fn main() {
     pressed(|t| sum.set(sum.get() + t.n)) # accepted today
 
     add = |t: Ticket| sum.set(sum.get() + t.n)
-    pressed(add) # today E4405
     pressed(add)
+    pressed(add) # with this second use, today E4405
   }
 }
 ```
 
 ## Motivation
 
-- `[type.rules]` quantifies a capability-bound type in a parameter of a function type (`fn(Ticket) -> ()`), and a closure written where such a type is expected receives an unknown set. A closure without an expected type is not quantified: "the set of its parameter is an ordinary set variable decided by its uses". So `pressed(|t| ...)` compiles, and `add = |t: Ticket| ...; pressed(add)` is E4405.
-- The message says that a capability leaves a function, although nothing in the program lets it leave. Giving a name to an expression changes whether the program compiles.
+- `[type.rules]` quantifies a capability-bound type in a parameter of a function type (`fn(Ticket) -> ()`), and a closure written where such a type is expected receives an unknown set. A closure without an expected type is not quantified: "the set of its parameter is an ordinary set variable decided by its uses". So `pressed(|t| ...)` compiles any number of times, and `add = |t: Ticket| ...` with two calls of `pressed(add)` is E4405: each call has a capability of its own, and the one set of the parameter cannot be both. With one call it compiles.
+- The message says that a capability leaves a function, although nothing in the program lets it leave. Giving a name to an expression, or using the name once more, changes whether the program compiles.
 - The workaround is to write the closure at each place, or a top-level fn that takes what the closure captures as parameters. A handler of an event that two buttons share is where this is met: each press gives a ticket of its own.
 
 ## Proposal
@@ -80,7 +80,7 @@ A program that compiles now keeps compiling: that is what the last rule says. It
 ## Implementation
 
 - `emela-types` (`body/lambdas.rs`): infer the closure with unknown sets, as when it is checked against a quantified type. If one of them leaves, infer the definition again with that closure not quantified. Not quantifying one only makes more sets flow together, so one that let a set leave still does, and this ends.
-- It is implemented in `calyx-reloaded` of bea4dev/emela. About 1,200 random programs that 0.29.3 accepts, with closures of this kind, are all accepted.
+- It is implemented in `calyx-reloaded` of bea4dev/emela. Random programs with closures of this kind that compile without it (about 1,200 with 0.29.3, and 720 with `main` of emela-lang/emela on 2026-12-28) all compile with it.
 
 ## Alternatives
 
