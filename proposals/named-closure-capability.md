@@ -87,12 +87,11 @@ A program that compiles now keeps compiling: that is what the last rule says. It
 - **Quantify always when the type is written.** Simpler to state, but it rejects programs that compile now.
 - **Quantify where the closure is used.** A closure is used after it is checked, possibly several times.
 - **Generalize closures and local fns.** `[fn.block]` decides against it for all types. This proposal needs only the sets.
+- **The same rule for a parameter of a capability type** (`|c: use Db| ...`). `[fn.loop]` relies on the rule of today: a closure defined outside of a `for` cannot be its right side. If it is needed, it is a proposal of its own.
 - **Leave it, and change only the message.** The help could name a top-level fn. What the closure captures then has to be passed.
 
 ## Prior art
 
 ## Open questions
-
-- Whether the rule should hold for a parameter of a capability type too. `[fn.loop]` says today that a closure defined outside of a `for` cannot be its right side.
 
 ## Decision
