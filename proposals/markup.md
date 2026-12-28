@@ -72,8 +72,10 @@ markup    = "<" tag { attribute } "/>"
 tag       = lower_name
 attribute = lower_name [ "=" ( string | hole ) ]
 child     = text_run | hole | markup
-text_run  = ( markup_text | "#{" expr "}" ) { markup_text | "#{" expr "}" }
+text_run  = text_part { text_part }
+text_part = markup_text | "#{" expr "}" | comment_hole
 hole      = "{" expr "}"
+comment_hole = "{" comment { comment } "}"                        (* nothing but comments *)
 ```
 
 - `<` begins markup when a letter, `_` or `>` follows directly and an operand can stand there: after an operator, an opening bracket, a comma, a keyword, or at the start of a statement. After an operand, it is the operator: `a <b` compares.
@@ -81,6 +83,16 @@ hole      = "{" expr "}"
 - `markup_text` is any text without `<`, `>`, `{`, `}` and `#{` (E1501). There are no escapes: `"`, `\` and `#` are characters. What cannot be written is put into a hole (`{"a > b"}` where the library takes a String there, or `{text("a > b")}`).
 - A string given to an attribute is a string literal of the language, with its escapes and `#{}`.
 - Inside a tag, line breaks and spaces separate, and there are no comments. A hole holds an expression as anywhere else, with comments.
+- Among the children, a hole can hold comments and nothing else. A `{}` without a comment is an error (E1102). An attribute needs a value, so its hole has an expression.
+- The names of tags and attributes are lower names, so a reserved word (`[kw.reserved]`, `[kw.future]`) is none: `<input type="text" />` is E1503. A library names the parameter `type_`, and the attribute is written `type_="text"`.
+
+```emel
+<ul>
+  {# the newest first
+  }
+  {each(items, row)}
+</ul>
+```
 
 ### Meaning
 
@@ -98,6 +110,16 @@ hole      = "{" expr "}"
 - Each attribute and each child is an anonymous function without parameters. A library can so run it when it wants, and again: a value of a tree on a screen is computed again when a state that it reads is written. That holds for a string as well, so the type of a parameter does not depend on how an attribute is written.
 - An attribute without a value (`c`) is short for `c={c}`, as `c:` is in a call (`[fn.args]`).
 - White space in a run of text: white space that has a line break is removed at both ends of the run, and becomes one space inside it. White space without a line break is kept. A run of which nothing is left is no child. So the way a tree is indented is not part of its text, and `a <b>c</b>` keeps its space.
+- A hole with only comments is as if it were not written. It is no child, and the text before and after it is one run: the white space on both sides of it is one white space, and becomes one space if it has a line break. So adding or removing a comment does not change what a tree means.
+
+```emel
+<p>
+  Hello,
+  {# to the user
+  }
+  world
+</p> # p(children: [|| text("Hello, world")])
+```
 - The order of evaluation, the types, E and R are those of the calls. E is where it differs from what one may expect: the anonymous functions are values, so a failure in a hole is one of the function that the library calls, and has to be allowed by the type of its parameter.
 
 ### Diagnostics of the calls
@@ -109,6 +131,7 @@ An error of a call is reported at what is written: a missing argument at the ele
 `emela fmt` formats `.emelx` files. It never changes a text: it does not add a line break next to text, and moves only those that are there.
 
 - An opening tag is on one line, or has one attribute on each line and its `>` or `/>` on a line of its own.
+- A hole with only comments stays where it is written, and its `}` is on a line of its own, since a comment ends with its line.
 - The children stay on the line of the tags if no line break is written among them. Otherwise, each line of them is indented one level inside the element.
 
 ### Tools
@@ -127,7 +150,7 @@ A band for markup, E15xx, is added to `[diag.bands]`.
 
 - [ ] E1501 (new): `<`, `>` or `}` in the text of markup, or a character that cannot be in a tag.
 - [ ] E1502 (new): an element that is not closed, or is closed by another name.
-- [ ] E1503 (new): a tag or an attribute whose name is not a lower name. For a name with `-`, the help is ``= help: write `data_x` ``.
+- [ ] E1503 (new): a tag or an attribute whose name is not a lower name. For a name with `-`, the help is ``= help: write `data_x` ``. For a reserved word, it is ``= help: `type` is a reserved word; name the parameter `type_` `` for an attribute, and ``= help: `for` is a reserved word; name the fn `for_` `` for a tag.
 - [ ] E2004 and E2007: where the feature is not enabled, an import of a module, or an entry, that only a `.emelx` file would give carries the note and the help of an experimental feature.
 
 ## Compatibility
@@ -138,7 +161,7 @@ A band for markup, E15xx, is added to `[diag.bands]`.
 ## Implementation
 
 - `emela-syntax` (modes of the lexer, the grammar, the checks of names), `emela-resolve` (the rewriting into calls), `emela-fmt`, `emela-driver` and `emela-lsp` (files, hover, completion), `editors/nvim`. The later stages do not change.
-- `experiment-emelx`, and `calyx-reloaded` of bea4dev/emela, which has it on the main of December 2026, without the experimental feature. A library for native windows (`antiwebui-emelx`) and one for strings of HTML use it. The completion of attributes is by Satoru314 (emela-lang/emela#1154).
+- `experiment-emelx`, and `calyx-reloaded` of bea4dev/emela, which has it on the main of December 2026, without the experimental feature, holes with only comments, and the help for reserved words. A library for native windows (`antiwebui-emelx`) and one for strings of HTML use it. The completion of attributes is by Satoru314 (emela-lang/emela#1154).
 - It can be split into two pull requests: the language, and the tools.
 
 The proposals `default-arguments`, `opens`, `scoped-with` and `received-capabilities` do not depend on this one, nor this on them. Without default values, an element writes all attributes of its fn.
@@ -150,6 +173,9 @@ The proposals `default-arguments`, `opens`, `scoped-with` and `received-capabili
 - **Attributes that begin with `on_` as values**, so that `on_click={f}` gives f and not `|| f`. The compiler would then know a convention of a library.
 - **Text only in quotes** (`<p>{"hello"}</p>`). Most children are text, and `#{}` already means in a string what it means here.
 - **Upper-case tags for the parts of a program**, and lower-case ones for built-in elements. Nothing is built in here, so there is nothing to tell apart.
+- **Names with `-`, read with `_`** (`aria-label` for the parameter `aria_label`), and reserved words, read with a `_` after them. An attribute would then be written in another way than the parameter that it names. Rename, references, completion and the messages would each need the rule, and two spellings would mean one parameter. A library that writes HTML can turn `aria_label` into `aria-label` when it writes the name.
+- **A comment between children as a form of its own** (`<!-- -->`, or `#` in text). `#` is a character in text, and a second form of comments would be for this place only.
+- **A hole with only comments that divides the text**, into a run before it and one after it. The white space with a line break around it would then be removed, and `Hello,` and `world` above would be put together without a space by a comment.
 - **Trailing blocks for the last argument** (`div(class: "page") { ... }`). It keeps one syntax for all, and leaves text in quotes and lists in brackets. `block-decorator` (spec#40) and `opens` go in this direction for functions that take one body.
 
 ## Prior art
@@ -157,9 +183,5 @@ The proposals `default-arguments`, `opens`, `scoped-with` and `received-capabili
 JSX (JavaScript), RSX (Dioxus) and `view!` (Leptos) for Rust, HEEx (Elixir). In JSX, an element is a call whose attributes are a record; here they are the arguments, so that the types are those of a fn.
 
 ## Open questions
-
-- The name of the extension and of the feature.
-- Whether an attribute whose name has a `-` can be written, for names of HTML and ARIA. It is not a name of a parameter.
-- Whether a comment can be written among the children. Today it is written in a hole, `{# comment ⏎ e}`, beside an expression.
 
 ## Decision
