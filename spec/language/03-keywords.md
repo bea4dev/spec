@@ -29,6 +29,7 @@ The following words act as keywords only in the positions shown. In any other po
 | `of` `default` | Label declarations (8.9) |
 | `by` | with items (8.9), and after the name of an fn in an impl or a handler (10.2, 8.4) |
 | `pure` | Before `fn` or `suspend fn` in a top-level fn declaration (`[ext.decl]`) |
+| `scoped` | The start of a statement, directly followed by `with` on the same line (Experimental, `scoped-with`; `[fn.block]`) |
 
 ## 3.3 Reserved for the future `[kw.future]`
 

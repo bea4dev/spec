@@ -3,7 +3,7 @@ title: scoped with, a with whose body is the rest of its block
 authors: [bea4dev]
 status: draft
 issue:
-touches: [intro.experimental, grammar.expr, fn.block, fn.loop, effect.with, fmt.block, diag.list]
+touches: [intro.experimental, grammar.expr, kw.contextual, fn.block, fn.loop, effect.with, fmt.block, diag.list]
 requires: []
 related: [ensure, state-handler]
 ---
@@ -59,7 +59,7 @@ stmt        = binding | effect_alias | local_fn | ensure_stmt | scoped_with | ex
 scoped_with = "scoped" "with" ( with_items | "(" with_items ")" )
 ```
 
-- `scoped` is a contextual keyword: it has a meaning only at the start of a statement, directly followed by `with`. It stays an identifier everywhere else. A lower name followed by `with` is a syntax error today, so no program changes.
+- `scoped` is a contextual keyword: it has a meaning only at the start of a statement, directly followed by `with` on the same line. It stays an identifier everywhere else. A lower name followed by `with` on the same line is a syntax error today, so no program changes. With a line break between them, `scoped` is an expression and the `with` starts the next statement, as today.
 - The items are those of a with expression, in both forms.
 - It has no block of its own, and no value. It cannot be the last statement of its block (E1117).
 
@@ -74,7 +74,7 @@ In the terms of `[fn.block]`, a scoped with and its rest `S` are the same as `wi
 
 ### Formatting
 
-`emela fmt` writes the items as those of a with. When they do not fit, they are put into parentheses, one on each line, if they were written in parentheses, and are broken by `[fmt.wrap]` inside their arguments otherwise.
+`emela fmt` writes the items as those of a with (`[fmt.wrap]`), with the end of the statement in place of the `{`: on one line without parentheses when they fit. Two or more items that do not fit, or that a comment breaks, are put into parentheses, one on each line, whether or not they were written in parentheses. A single item that does not fit is broken inside its arguments.
 
 ### Typing rules
 
@@ -83,7 +83,7 @@ None of its own.
 ## Diagnostics
 
 - [ ] E1117 (new): a scoped with that is the last statement of its block. The message is ``this `scoped with` has nothing after it``, and the help ``= help: write after it the statements that use what it opens``.
-- [ ] Where the feature is not enabled, `scoped with` is a syntax error with the note and the help of an experimental feature (`[intro.experimental]`).
+- [ ] E1109: in a module that does not enable the feature, a `scoped with` is E1109 at `scoped`, with the note of the feature and ``= help: enable it with `scoped-with = true` in the `[experimental]` of `Pome.toml`, or with `--experimental-scoped-with` `` (`[intro.experimental]`).
 
 ## Compatibility
 
@@ -96,9 +96,10 @@ Adds a form. No program that compiles now changes.
 
 ## Alternatives
 
+- **Another word than `scoped`.** `open with` and `using` name the start only. `scoped` names what the statement decides, which is where the items end, and it is no reserved word, so a name `scoped` stays valid.
 - **`with items` without a block.** No new word. Leaving out a block by mistake would then not be a syntax error at that place, and whether a with holds the rest would show only at the end of its line. `scoped` says it at the start.
 - **`x <- Item`.** `x <- E` is an effect alias, which opens nothing (`[effect.use]`). The same form would mean both.
-- **`use x = Item`**, as Gleam writes a callback that takes the rest. `use` is a reserved word of Emela with another meaning, which 0.30 removes from expressions.
+- **`use x = Item`.** `use` is a reserved word of Emela with another meaning, which 0.30 removes from expressions.
 - **Release at the end of the innermost with or fn**, and not of the block. The end would not be visible at the block.
 - **`do` (spec#40).** It flattens calls that take a function, and its body is a block. It does not cover the rest of a block, nor a with.
 
@@ -107,7 +108,5 @@ Adds a form. No program that compiles now changes.
 `using` in C# and JavaScript and `defer` in Go and Swift end something with the block or the function. `let*` in OCaml and `use` in Gleam give the rest of a block to a function.
 
 ## Open questions
-
-- Whether the word is `scoped`.
 
 ## Decision
