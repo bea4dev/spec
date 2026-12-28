@@ -87,7 +87,7 @@ Adds a form. A program that compiles now keeps its meaning, since the argument w
 - `emela-types`: make an identity for the call, give it to the argument, add E to R, and check the result and the error type of the call. The check is that of a with.
 - Lowering: the argument is the evidence of the handler that provides E by name, as for `use E`.
 
-A prototype (`calyx-reloaded` of bea4dev/emela) has the first and the last. It does not have the identity: it gives the argument the type that `use E` written as an expression has. `make` above then compiles without a diagnostic, and the closure calls the handler after its release where another handler provides Logger. The identity is needed, and is not implemented yet.
+It is implemented in `calyx-reloaded` of bea4dev/emela, except for the help of W4401. An earlier prototype gave the argument the type that `use E` written as an expression has. `make` above then compiled without a diagnostic, and the closure called the handler after its release where another handler provides Logger. That is what the identity prevents.
 
 ## Alternatives
 
