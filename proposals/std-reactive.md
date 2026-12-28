@@ -119,7 +119,7 @@ Adds a module. A program that does not enable the feature does not see it.
 
 ## Implementation
 
-- `std/reactive.emel`, about 600 lines of Emela on `Rootstock`. It runs on JS and native. On WASM it compiles and traps at run time (`indirect call type mismatch`), which has to be fixed before it can be merged.
+- `std/reactive.emel`, about 600 lines of Emela on `Rootstock`. It runs on JS, native and WASM.
 - `Rootstock.Kernel` gets `bound` and `bound_task`, which give a function the handlers of the place where they are called.
 - It is implemented in `calyx-reloaded` of bea4dev/emela, and used by `antiwebui-emelx`, a library for native windows. In a table of 1,000 rows, most operations take less than 10 % longer than in the same program written in Rust.
 
