@@ -25,9 +25,9 @@ fn pressed[Q](f: fn(Ticket) -> () fails {} uses { Q }) -> () uses { Q } {
 
 fn main() {
   with sum = State(0) {
-    pressed(|t| sum.update(|x| x + t.n)) # accepted today
+    pressed(|t| sum.set(sum.get() + t.n)) # accepted today
 
-    add = |t: Ticket| sum.update(|x| x + t.n)
+    add = |t: Ticket| sum.set(sum.get() + t.n)
     pressed(add) # today E4405
     pressed(add)
   }
