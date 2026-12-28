@@ -81,7 +81,7 @@ Adds a form. No program that compiles now changes.
 
 - `emela-syntax`, `emela-resolve`: the default expression becomes a fn of its own without parameters and with the type parameters of the fn, whose `fails` and `uses` are empty. A call gets a call of it for each parameter that is left out.
 - `emela-fmt`, `emela doc`, hover and signature help.
-- It is implemented in `calyx-reloaded` of bea4dev/emela for direct calls and `x |> f(...)`. Method calls and `x |> f` do not use default values there yet: a method is found while types are inferred, after the arguments are filled in.
+- It is implemented in `calyx-reloaded` of bea4dev/emela. The fn that a method call `x.f(...)` calls is known once the type of x is, so the arguments of each fn named `f` that has default values are made when names are resolved, and those of the one called are taken.
 
 ## Alternatives
 
