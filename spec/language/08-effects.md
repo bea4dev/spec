@@ -133,6 +133,7 @@ fn run[R](f: fn() -> () uses { Logger, R }) -> () uses { R } {
 }
 ```
 - The requirements of handlers listed in the same with can be satisfied by an item without a name in the same with that provides a different effect. A named item provides nothing by name (below), so it does not satisfy those requirements. A requirement on the handler's own effect is satisfied by the outer side. A cycle among the requirements of handlers in the same with is a compile error. The capabilities that an item captures (`[effect.use]`) are not among these requirements.
+- Experimental (`scoped-with`). A with whose body is the rest of its block can be written as a statement, `scoped with H` (`[fn.block]`). The rules of this section hold for it.
 - H is a handler or a layer. An item has parentheses when something is made or run for it, also when there are no arguments:
   - A handler that has an init, fields or a release, a built-in handler (marked `@intrinsic` in the bundled sources, such as `Tasks` and `Queue`), a layer and a handler member MUST have parentheses (`PrimaryDb()`, `tasks = Tasks()`, `AppBase()`, `Files.Scratch()`). Until 0.30, they MAY be left out where no argument is needed, with the same meaning (W4101); from 0.30 it is a compile error (E4108).
   - Any other handler, which has only operations and inner handlers, MUST NOT have them (`ConsoleLogger`, `log = ConsoleLogger`, `InMemoryRepo[UserId, User]`; E4104). It has no init to call, and the item only provides its effects. Neither do a label (`L`), and an effect or a label on the right of `by` (`L by E`).
