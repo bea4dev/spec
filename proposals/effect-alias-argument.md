@@ -49,7 +49,7 @@ The alias is already there, and it is the name that the program writes first: `d
 
 ### Syntax
 
-None. An argument that is the name of an effect alias, by position (`f(x)`), with a label (`f(log: x)`) or with the label alone (`f(log:)`), is accepted.
+None. An argument that is the name of an effect alias, by position (`f(x)`), with a label (`f(log: x)`) or with the label alone (`f(log:)`), is accepted. So is an alias on the left side of `|>`, since `x |> f(a)` is the same as `f(x, a)` (`[fn.pipe]`).
 
 ### Meaning
 
@@ -57,7 +57,7 @@ None. An argument that is the name of an effect alias, by position (`f(x)`), wit
 - Only the arguments of the call itself are replaced. In `f(g(x))`, the with is around `g(x)`; in `f(|| g(x))`, it is inside the anonymous function, so E is in the R of that function.
 - The arguments that are aliases of the same effect, with the same type arguments, or of the same label share one h, so `copy(q, q)` passes one capability twice. For the others, the with has one item each: `f(a, b)` with `a <- A` and `b <- B` means `with h1 = A, h2 = B { f(h1, h2) }`.
 - For an alias of a label L of E (`x <- AuditLog`), the item is `h = L`. As `bind-by-name-provider` defines, h has the type `use E` of the underlying effect, and the call adds L to R.
-- An alias is still not a value. Everywhere but the receiver of an operation and an argument of a call, it stays E4404: the right side of a binding (`y = x`), an element of a list or a tuple, a result, the left side of `|>`, an initial value of a loop expression, and an argument of an item of a with or a layer, of the right of `by`, or of a handler member that is opened. An item outlives the evaluation of its arguments, so a with around the call could not hold the capability long enough.
+- An alias is still not a value. Everywhere but the receiver of an operation and an argument of a call, it stays E4404: the right side of a binding (`y = x`), an element of a list or a tuple, a result, an initial value of a loop expression, and an argument of an item of a with or a layer, of the right of `by`, or of a handler member that is opened. An item outlives the evaluation of its arguments, so a with around the call could not hold the capability long enough.
 
 ### Typing rules
 
