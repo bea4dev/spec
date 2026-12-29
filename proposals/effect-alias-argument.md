@@ -3,18 +3,18 @@ title: An effect alias as an argument
 authors: [bea4dev]
 status: draft
 issue: emela-lang/spec#19
-touches: [effect.use, effect.escape, type.rules, diag.list]
-requires: []
-related: [effect-alias, capability-identity, named-item-not-by-name]
+touches: [effect.use, effect.escape, lsp.code-action, diag.list]
+requires: [bind-by-name-provider]
+related: [effect-alias, capability-identity, named-item-not-by-name, remove-labels]
 ---
 
 # An effect alias as an argument
 
 ## Summary
 
-- An effect alias can be written as an argument of a call: `drain(q)` after `q <- Queue[Int]`. For that call, it is a capability of the handler that provides the effect by name.
-- The capability has an identity of its own, which ends when the call returns. What the call returns cannot hold it (E4405), so it does not outlive the handler.
-- It is an alternative to `bind-by-name-provider` (spec#37), which solves the same problem with an item of a with, `with q = Queue[Int] { drain(q) }`. One of the two is enough; "Alternatives" compares them.
+- An effect alias can be written as an argument of a call: `drain(q)` after `q <- Queue[Int]`.
+- It is a short form of the named item `x = E` (`bind-by-name-provider`, spec#37): `drain(q)` means `with h = Queue[Int] { drain(h) }`, where h is a fresh name.
+- Types, R and the check that the capability does not leave the call (E4405) follow from that form. The proposal adds no typing rule.
 
 ```emel
 fn drain(q: use Queue[Int]) -> Int {
@@ -33,9 +33,17 @@ fn rest() -> Int uses { Queue[Int] } {
 
 ## Motivation
 
-A function that receives an effect by name cannot pass the handler to a capability parameter once `use E` written as an expression is a compile error (0.30, `[effect.use]`). `drain(q)` above is E4404, and a named item of a handler (`with q = Queue(capacity: 8)`), which the help of E4404 names, opens a new one. spec#37 describes the problem and its cases in full.
+A function that receives an effect by name passes its handler to a capability parameter by binding it with `with x = E` (`[effect.with]`). When the function also calls operations through an effect alias, the same handler gets two names, and the call moves into a block:
 
-What this proposal adds to that motivation is where the problem is met. The alias is already there, because the function also calls operations through it, and the name that the program writes first is the alias: `drain(q)`. The only reason that it does not work is that q is not a value.
+```emel
+fn rest() -> Int uses { Queue[Int] } {
+  q <- Queue[Int]
+  _ = q.try_offer(1)
+  with queue = Queue[Int] { drain(queue) }
+}
+```
+
+The alias is already there, and it is the name that the program writes first: `drain(q)`. It is E4404 today only because q is not a value. Where the capability is needed for one call, the with says nothing that the call does not.
 
 ## Proposal
 
@@ -45,77 +53,56 @@ None. An argument that is the name of an effect alias, by position (`f(x)`), wit
 
 ### Meaning
 
-- In a call `f(..., x, ...)` where x is an effect alias of E, the argument x is the capability of the handler that provides E by name where the call is evaluated: the handler that `x.op(...)` written there reaches (`[effect.use]`).
-- The capability has an identity that belongs to this call. It is not the name E, nor the identity that a named item gave the same handler. Aliases of the same effect in one call have one identity, so `copy(q, q)` passes one capability twice.
-- The call makes no handler, and runs no init and no release.
-- The capability keeps referring to that handler while the call runs, also if f provides E again by name.
-- Inside an anonymous function or a local fn, the withs outside the function do not provide E to the argument, as they do not provide it to `x.op(...)`. E is in the R of the function, and what calls the function provides it.
-- An alias is still not a value. Everywhere but the receiver of an operation and an argument of a call, it stays E4404: the right side of a binding (`y = x`), an element of a list or a tuple, a result, the left side of `|>`, an argument of an item of a with or of a layer, and an argument of a handler member that is opened. An item outlives the evaluation of its arguments, so there is no call for the identity to end with.
+- A call `f(..., x, ...)` where x is an effect alias of E means `with h = E { f(..., h, ...) }`, where h is a fresh name. E is what the alias names, an effect with its type arguments or a label.
+- Only the arguments of the call itself are replaced. In `f(g(x))`, the with is around `g(x)`; in `f(|| g(x))`, it is inside the anonymous function, so E is in the R of that function.
+- The arguments that are aliases of the same effect, with the same type arguments, or of the same label share one h, so `copy(q, q)` passes one capability twice. For the others, the with has one item each: `f(a, b)` with `a <- A` and `b <- B` means `with h1 = A, h2 = B { f(h1, h2) }`.
+- For an alias of a label L of E (`x <- AuditLog`), the item is `h = L`. As `bind-by-name-provider` defines, h has the type `use E` of the underlying effect, and the call adds L to R.
+- An alias is still not a value. Everywhere but the receiver of an operation and an argument of a call, it stays E4404: the right side of a binding (`y = x`), an element of a list or a tuple, a result, the left side of `|>`, an initial value of a loop expression, and an argument of an item of a with or a layer, of the right of `by`, or of a handler member that is opened. An item outlives the evaluation of its arguments, so a with around the call could not hold the capability long enough.
 
 ### Typing rules
 
-- The type of the argument is `use E`, and its set is the identity of the call. The call adds E to R, not the identity.
-- If the type of the result of the call, or its error type, contains the identity, it is a compile error (E4405). So is a type fixed outside the call that would contain it, as for a capability made by a with (`[effect.escape]`).
-- So a constructor never takes one: `Box(log: x)` holds its argument in its result.
+None of its own. These follow from the form with a with:
+
+- The call adds E to R, not h.
+- The value and the error of the call cannot contain h (E4405, `[effect.escape]`). So a constructor never takes an alias: `Box(log: x)` holds its argument in its result.
+- The call is in the body of a with, so it is not in tail position (`[fn.loop]`). A self call that takes an alias as an argument is not guaranteed to run without consuming stack, and a call to the name of a loop expression that takes one is E3111. Passing a capability parameter on, as `drain(q)` inside `drain` does, is not affected: q is not an alias there.
 
 ```emel
 fn hold(log: use Logger) { || log.info("late") }
 
 fn make() uses { Logger } {
   log <- Logger
-  hold(log) # E4405: the result holds the capability of this call
+  hold(log) # E4405: the R of the closure contains the capability, which leaves the call
 }
 ```
 
-- The type of the parameter decides nothing. When the parameter is a type parameter (`f[A](x: A)`), the argument has the type `use E` as well.
-
 ## Diagnostics
 
-- [ ] E4404: not given for an argument of a call of a function. The message becomes `` `log` is an effect alias, not a value: only `log.op(...)`, `log.op` and an argument `f(log)` can be written``.
-- [ ] E4405: also when the result or the error type of a call contains the capability of an effect alias that is an argument of it. The message is ``capability `log` leaves the call that it was passed to``, with the argument as the label and the note ``= note: an effect alias passed as an argument is a capability for that call only``.
-- [ ] W4401: for `f(use E)`, the help is ``= help: write `x <- Logger` before the call, and pass `x` ``.
+- E4404: not given for an argument of a call. The message becomes `` `log` is an effect alias, not a value: only `log.op(...)`, `log.op` and an argument `f(log)` can be written``. The help does not change.
+- E4405: for an effect alias that is an argument of a call, the message is ``capability `log` leaves the call that it was passed to``, with the label at the argument and the note ``= note: an effect alias passed as an argument is a capability for that call only``. Messages name h by the alias, the first one written when several share it.
+- W4401: for `use E` that is an argument of a call where an effect alias can be written (`f(use E)`), the help is ``= help: write `x <- Logger` before the call, and pass `x` ``. It has no quick fix, since the rewrite is E4405 when the result holds the capability.
 
 ## Compatibility
 
 Adds a form. A program that compiles now keeps its meaning, since the argument was E4404.
 
-`f(use E)` whose result holds the capability compiles today with W4401, and its rewrite `f(x)` is E4405. Such a program can reach a handler after its release, which is why `use E` written as an expression is removed (`capability-identity`).
-
 ## Implementation
 
-- `emela-resolve`: accept the name of an alias as an argument, and record the call.
-- `emela-types`: make an identity for the call, give it to the argument, add E to R, and check the result and the error type of the call. The check is that of a with.
-- Lowering: the argument is the evidence of the handler that provides E by name, as for `use E`.
+- `emela-resolve`: accept the name of an alias as an argument of a call, and rewrite the call to a with that has an item `h = E` for each effect or label.
+- `emela-types` and lowering: nothing beyond `bind-by-name-provider`.
+- `emela-driver`: the messages of E4404, E4405 and W4401. E4405 needs to know that the with was made from a call, and the name of the alias.
 
-It is implemented in `calyx-reloaded` of bea4dev/emela, except for the help of W4401. An earlier prototype gave the argument the type that `use E` written as an expression has. `make` above then compiled without a diagnostic, and the closure called the handler after its release where another handler provides Logger. That is what the identity prevents.
+`calyx-reloaded` of bea4dev/emela has a prototype of an earlier version of this proposal, which gave the call an identity of its own instead of rewriting it.
 
 ## Alternatives
 
-### `with x = E` (spec#37)
-
-Both give the handler an identity that ends at a known place. They differ in where it ends, and in what is written.
-
-| | An alias as an argument | `with x = E { ... }` (spec#37) |
-|---|---|---|
-| What is written | `drain(q)` | `with q = Queue[Int] { drain(q) }` |
-| The capability ends | when the call returns | at the end of the with |
-| Passing it to several calls | Each call takes the handler that provides E at that moment | All of them get the same one |
-| Storing it in a value, or giving it to an item of a with | No | Yes, inside the with |
-| New rules | An alias is a capability in one more place | One more kind of item, which opens nothing |
-| What a name is | `x` in `x.op()` is resolved at each call, and `x` in `f(x)` is fixed for the call | An alias is never a capability |
-
-spec#37 rejects this form: "An effect alias is not a value and puts E in R; passing it would give it the meaning of a fixed capability where it is passed and of an alias elsewhere." With an identity that ends with the call, E is in R here too, and the handler is chosen when the call is evaluated, as for `x.op(...)`. What remains of the objection is that f holds one handler while it runs, and `x.op(...)` chooses again each time. That is what a parameter of type `use E` says.
-
-spec#37 covers more: storing the capability in a value, and passing it to an item. This proposal is shorter where a program only passes it. If only one is adopted and those cases matter, it is spec#37.
-
-### Both
-
-`f(x)` can be defined as `with h = E { f(h) }` with a fresh name h, once `with h = E` exists. Then this proposal adds only the short form to spec#37, and no rule of its own.
+- **Only `with x = E`.** It covers every case that this proposal covers. Both are adopted because they serve different uses. `with x = E` is needed to store the capability in a value, to pass it to an item of a with, and to give several calls the same handler. Where a program only passes the capability to one call, the short form keeps one name for the handler and no block.
+- **Only an alias as an argument.** It leaves those uses without a form.
+- **An identity that belongs to the call, with its own typing rules.** An earlier version of this proposal defined the argument so, without `with x = E`. It accepts and rejects the same uses, but states again for calls what `[effect.with]` and `[effect.escape]` state for a with.
+- **Give the argument the type that `use E` written as an expression has.** In a prototype, `make` above then compiled without a diagnostic, and the closure called the handler after its release where another handler provides Logger.
 
 ## Prior art
 
 ## Open questions
-
-- Which of this proposal and spec#37 is adopted, or both, in which case this one is rewritten as the short form of the other.
 
 ## Decision

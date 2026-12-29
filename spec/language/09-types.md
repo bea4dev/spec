@@ -119,7 +119,6 @@ The T, E, and R of each expression are determined as follows. Unless stated othe
 | `e?` (Experimental `option-error-operators`) | `Option[A]`, when `Option.Missing` is a concrete tag in Ee (`[error.escape]`; otherwise E3205) | Ee ∖ `{ Option.Missing }` | Re |
 
 - A call `f(a)` adds to R the elements of the R of f, with the set type parameter of each capability parameter replaced by the set of the corresponding argument.
-- The type of an effect alias of E written as an argument is `use E`, and its set is the identity that belongs to the call (8.2). In the R of the call, that identity is replaced by E. The types of the result and of the error of the call do not contain it (E4405, 8.6).
 - An anonymous function and a local fn enclose the E and R of their bodies in their function types. They surface when the function is called. The R of the function is provided where the function is called, not where it is made. A reference to a local fn inside its own body has the type being inferred, and is not generalized.
 - Never can form a common type with any type. Even if one branch of an if or a match is a fail, the type of the whole is the type of the other branch.
 - When there is no expected type and the types of the branches do not match, the type of the first branch is reported as the expected type and the type of a later branch as the actual type (E3001), and checking continues with the type of the first branch as the type of the whole.
