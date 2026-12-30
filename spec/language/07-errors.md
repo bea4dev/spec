@@ -15,6 +15,16 @@ error DbError(message: String) derive Show
 - The error set is the only place in the language where a union appears.
 - An error declaration, like a type, defines a type and a constructor with the same name. `NotFound(id: 1)` is an ordinary value of type `NotFound`, and it MAY be bound to a variable, passed to a function, or put in a data structure.
 - Only a single error type can be handled as a value. A type for a value that is "either NotFound or DbError" cannot be made.
+- The type of a field of an error MUST NOT hold a capability (E4411). A type holds a capability when it contains a capability type (`use E`), a capability-bound type (`Task[Int]`, 9.4), or a type or an enum with a field whose type holds a capability. A type written inside another type counts (`List[use Counter]`, the result of a function type), but the parameters of a function type do not (`error Retry(f: fn(use Counter) -> Int)`): the code that calls the function passes the capability. A function that captures a capability cannot be put in a field either, because the `uses` of the field cannot name the capability (E4301). To hand a capability back to the caller, return it as a value, for example in an enum.
+
+```emel
+error Bad(c: use Counter) # E4411
+
+type Box(c: use Counter)
+
+error Wrap(b: Box) # E4411: Box holds a capability
+```
+
 - An error declaration can also have derive, like a type (10.5). An error that reaches main or a test is displayed with the Show of its type (13.3, 14.3).
 
 ## 7.2 fail `[error.fail]`
@@ -143,7 +153,7 @@ The hidden set variable of a function that a parameter function receives (the in
 
 An error not included in the E of the declaration is E3201. The diagnostic points, for each error, at the first expression that raised it. The first expression is found by following, in written order, the subexpressions whose E contains that error, down to an expression that cannot be followed further (a `fail` or a call). Multiple errors raised from the same expression are reported as one.
 
-- Experimental (`option-error-operators`). Every postfix `!` on an `Option` raises the same `Option.Missing`, so postfix `?` cannot tell one that a `!` in its operand raised from one that a called function let through (`[error.escape]`). When the E of a public declaration has it as a concrete tag, W3203 is reported: the E of a `pub fn` (its fails clause, or the E inferred when the clause is omitted, `[module.pub-signature]`), and the `fails` of a function of a `pub` trait (`[trait.effects]`) and of an operation or a handler member of a `pub` effect (`[effect.decl]`). Only the E of the declaration itself is checked, not the fails of the function types in its parameters or return type, and an error set type parameter is not a concrete tag.
+- Experimental (`option-error-operators`). Every postfix `!` on an `Option` raises the same `Option.Missing`, so postfix `?` cannot tell one that a `!` in its operand raised from one that a called function let through (`[error.escape]`). When the E of a public declaration has it as a concrete tag, W3203 is reported: the E of a `pub fn` (its fails clause, or the E inferred when the clause is omitted, `[module.pub-signature]`), the `fails` of a function of a `pub` trait (`[trait.effects]`), the `fails` of an operation or a handler member of a `pub` effect (`[effect.decl]`), and (experimental `dyn-handler`) the E of a top-level `pub dyn handler` (its `fails` clause, or the E inferred when omitted, `[effect.dyn-handler]`). Only the E of the declaration itself is checked, not the fails of the function types in its parameters or return type, and an error set type parameter is not a concrete tag.
 
 ## 7.5 defect `[error.defect]`
 
@@ -166,7 +176,7 @@ Whether resource exhaustion is a defect is implementation-defined (`[dyn.memory]
 The wording of the messages, like the diagnostics in Appendix A, is not part of the specification and MAY change for improvement.
 
 - Even when a defect happens, the release of handlers runs (Chapter 14).
-- A defect can be observed only at a boundary. A boundary is the top level of the program, the test runner, or `Exit.attempt` (11.5).
+- A defect can be observed only at a boundary. A boundary is the top level of the program, the test runner, or `Exit.attempt` (`[task.cause]`).
 - To turn an expected error into a defect, call panic in an escape arm. The conversion in the other direction is possible only at a boundary.
 - When a defect reaches the top level of the program, `emela run` prints one line `defect: <message>` to standard error and exits with exit code 101.
 
