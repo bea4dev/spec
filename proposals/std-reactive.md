@@ -122,7 +122,7 @@ The ticket is a value of the capability of `Happening`, whose operation is a sus
 
 The rules that a library can rely on:
 
-- Computations are run again in the order in which `follow` was called. When no `next` puts a value that a computation before it follows, each runs at most once in a `settle`, however many of its values changed, and it never sees an old value next to a new one.
+- Computations are run again in the order in which `follow` was called. When no `next` puts a value that its own computation, or one before it, follows, each runs at most once in a `settle`, however many of its values changed, and it never sees an old value next to a new one.
 - A write does not run anything. `settle` does, until nothing is left.
 - What a computation follows is what it read the last time that it ran.
 - When a scope ends, what was kept in it is not run any more, and its tasks are interrupted.
