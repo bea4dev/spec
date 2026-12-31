@@ -39,12 +39,12 @@ pub effect Tasks[E, R] {
 }
 
 ## A task started by Tasks. It lives only while the capability does (9.4)
-@external
+@intrinsic
 pub type Task[A] uses Tasks
 
 ## Provides Tasks. Its release interrupts the tasks left and waits until they have unwound
 @intrinsic
-pub handler Tasks[E, R]: Tasks[E, R]
+pub dyn handler Tasks[E, R]() -> Tasks[E, R]
 
 @intrinsic
 pub fn join[A](task: Task[A]) -> A
@@ -53,9 +53,9 @@ pub fn join[A](task: Task[A]) -> A
 - Tasks is a built-in effect, and only the handler `Tasks` implements it. Users cannot write a handler for it (E4003). Its set type parameters E and R, and the type parameters of its operations, are allowed only for built-in effects (8.1). `Tasks`, `Background` (11.3) and `Generator` (`[api.std.generator]`) are the only handlers with set type parameters.
 - `with tasks = Tasks() { body }` makes a group. Its E and R are inferred from the tasks started in it (`[effect.with]`).
 - `tasks.start(f)` starts f as a task of the group and returns a `Task[A]`. start is not a suspension point (it is a fn operation). A task interrupted before it starts running ends without calling f.
-- The E and R of f MUST be included in the E and R of the group. The R of the group is fixed outside its with, so it cannot contain the capability of the group itself, and neither can the R of f (E4405, `[effect.escape]`). The same holds for the name Tasks that a group without a name provides. A task therefore does not start siblings, and does not join a Task of its own group. The body joins the tasks, and passes a value that one of them needs to the task that it starts next. A task that needs more tasks asks the body for them, for example through a Queue (11.9), or opens a group of its own. A task can use a group outside its own.
-- A `use` expression, an effect alias and a named item of Tasks MAY omit its type arguments (`use Tasks`, `tasks <- Tasks`, `with tasks = Tasks`, `[effect.with]`); they are inferred. A uses clause, the type of a parameter and the other type positions MUST write them (E4008, the same rule as for State in 8.1).
-- A requirement `Tasks[E1, R1]` in an R is satisfied by a group `Tasks[E2, R2]` with E1 ⊆ E2 and R1 ⊆ R2. A function that starts tasks in a group it does not make writes the type arguments with type parameters, and puts the effects its tasks use in the set, so that another task can add a different error or effect to the same group:
+- The E and R of f MUST be included in the E and R of the group. The R of the group is fixed outside its with, so it cannot contain the capability of the group itself, and neither can the R of f (E4405, `[effect.escape]`). A task therefore does not start siblings, and does not join a Task of its own group. The body joins the tasks, and passes a value that one of them needs to the task that it starts next. A task that needs more tasks asks the body for them, for example through a Queue (11.9), or opens a group of its own. A task can use a group outside its own.
+- Tasks has type parameters, so it is used only through capabilities (`[effect.decl]`): a group is opened as a named item, and an item `Tasks()` without a name is a compile error (E4109). The type of a capability of Tasks writes its type arguments (`use Tasks[E, R]`); omitting them is a compile error (E4008, the same rule as for State in 8.1).
+- A function that starts tasks in a group it does not make takes the capability of the group as a parameter, writes its type arguments with type parameters, and puts the effects its tasks use in the set, so that another call can start a task with a different error or effect in the same group:
 
 ```emel
 fn crawl[E, R](tasks: use Tasks[E, { Http, R }], url: String) -> () {
@@ -64,7 +64,7 @@ fn crawl[E, R](tasks: use Tasks[E, { Http, R }], url: String) -> () {
 }
 ```
 
-- R is provided outside the with of the group: by the withs that enclose it, and by items written before the group in the same with (8.3). A task cannot use a capability made inside the body of the group, or by an item written after the group in the same with: the R of f then contains a capability that the R of the group cannot contain, because the type arguments of an item are fixed outside its body (`[effect.with]`, `[effect.escape]`).
+- R is provided outside the with of the group: by the withs that enclose it, and by the other items of the same with (8.3). An item without a name provides its effects to the group wherever it is written in the with. The capability of a named item can be used only when the item is written before the group. A task cannot use a capability made inside the body of the group, or by a named item written after the group in the same with: the R of f then contains a capability that the R of the group cannot contain, because the type arguments of an item are fixed outside its body (`[effect.with]`, `[effect.escape]`).
 - The E of the group is added to the E of the with, and its R to the R of the with.
 - When the body ends with a value, the tasks left are interrupted, and the release of the group waits until all of them have unwound (including their releases). The value of the with is the value of the body.
 - When a task ends with a failure (Fail or Die), its siblings are interrupted, and the failure is delivered to the body at its next suspension point: the body fails there with that cause, and unwinds. The with ends with that failure after all tasks have unwound. When two or more tasks fail, the first failure becomes the result, and later failures are added to the display as notes (`note: another task also failed: <cause>`) (the same as a defect in a release in 14.4).
@@ -106,12 +106,10 @@ pub effect Spawn[E, R] {
 
 ## Provides Spawn. Its release waits until the tasks have ended
 @intrinsic
-pub handler Background[E, R]: Spawn[E, R] {
-  init(on_failure: fn(Cause[E]) -> () uses { R })
-}
+pub dyn handler Background[E, R](on_failure: fn(Cause[E]) -> () uses { R }) -> Spawn[E, R]
 ```
 
-- Spawn is a built-in effect, and only `Task.Background` implements it (E4003). Its type arguments are treated as those of Tasks (11.2): they MAY be omitted in a `use` expression, an effect alias and a named item `x = Spawn` (`[effect.with]`), and a requirement `Spawn[E1, R1]` is satisfied by a provided `Spawn[E2, R2]` with E1 ⊆ E2 and R1 ⊆ R2.
+- Spawn is a built-in effect, and only `Task.Background` implements it (E4003). Its type arguments are treated as those of Tasks (11.2): a background is opened as a named item (E4109 without a name), and the type of its capability writes them (`use Spawn[E, R]`, E4008).
 - `bg.start(f)` starts f as a task and returns `()`. f returns `()`: a task whose value is wanted is started in a group. As in 11.2, start is not a suspension point, and a task interrupted before it starts running ends without calling f. The rules of 11.2 on the E and R of f and on where R is provided apply to a background as they are.
 - A background does not close. `bg.start(f)` is allowed wherever its capability can be used: in the body, also after a task has failed, and in the items written after the background in the same with, up to the end of their releases. A task cannot use its own background (11.2), so no task is started while the release of the background waits. A start on a background is never a defect.
 - The release of a background waits until all its tasks have ended. It does not interrupt them, whether the body ended with a value or a failure. The value or failure of the with is that of the body.
@@ -149,6 +147,7 @@ pub fn race[A, E, R](fs: List[fn() -> A fails E uses { R }]) -> A fails E uses {
 ```
 
 - The first to finish decides the result of `race`, and nothing that ends after it changes that: its value or its cause goes into the queue as an Exit (11.6), so a task that fails later, before the others are interrupted, does not fail the group. `timeout` is written in the same way: `None` is the result when the time runs out before f ends, even if f fails before it is interrupted. A defect in the release of an interrupted task is still the result, as in any group (11.2).
+- What the tasks that lose a `race` did before they are interrupted is not undone. When two functions each take a value from a Queue (`Task.race([|| a.take(), || b.take()])`) and both Queues have one, both values are taken, and the one of the task that loses is lost. To wait for the first of several sources without losing a value, put their values into one Queue, as the variants of an enum.
 - `timeout` measures the time in a task of its own, which does not run while another task runs without waiting (`[task.basic]`). The time therefore does not run out during a computation that does not wait. If f ends with such a computation, `timeout` can return its result after more than ms milliseconds, and if the computation never ends, `timeout` does not return.
 - Everyday code needs only the combinators. A group and start appear only in more involved forms, such as joining partway or using a Queue.
 
@@ -163,7 +162,7 @@ users = Task.map(ids, |id| fetch(id))
 
 ## 11.5 Interruption `[task.interrupt]`
 
-- What is no longer continued is closed: it is interrupted. A task of a group is interrupted when the body of its group ends, and when a sibling in its group fails. So are a generator whose with ends (`[api.std.generator]`) and the code inside an exhausted with (`[dyn.suspend]`). A task of a background is interrupted only when the with of the background is interrupted from outside, including a task started after that interruption (11.3). There is no function that interrupts a task. To stop one task, start it in a group of its own and end the with of that group, or close a Queue (11.9) as a stop signal.
+- What is no longer continued is closed: it is interrupted. A task of a group is interrupted when the body of its group ends, and when a sibling in its group fails. The body of a group is interrupted when a task of the group fails (11.2). A generator whose with ends (`[api.std.generator]`) and the code inside an exhausted with (`[dyn.suspend]`) are interrupted too. A task of a background is interrupted only in two cases: when the with of the background is interrupted from outside, including a task started after that interruption (11.3), and when that with is exhausted (`[dyn.suspend]`). There is no function that interrupts a task. To stop one task, start it in a group of its own and end the with of that group, or close a Queue (11.9) as a stop signal.
 - An interruption takes effect when the target task reaches its next suspension point. A wait that has already been answered returns its result first: a value taken from a Queue, an accepted offer and the permits of a Semaphore are not lost.
 - An interrupted task unwinds from that point. For the withs along the way, the releases of the handlers run from the inside out.
 - A task is not interrupted while a release is running, except by local exhaustion (`[dyn.with]`). The interruption takes effect after the running release finishes. The release of a background passes the interruption on to its tasks (11.3).
@@ -221,13 +220,13 @@ Parallel execution on multiple threads is outside the scope of the first version
 
 ## 11.8 Semaphore `[task.semaphore]`
 
-A Semaphore limits how many tasks run a piece of code at the same time. It has a fixed number of permits. Permits are resources opened with a handler member: its init takes them and its release gives them back.
+A Semaphore limits how many tasks run a piece of code at the same time. It has a fixed number of permits. Permits are resources opened with a handler member: opening it takes them and its release gives them back.
 
 ```emel
 @intrinsic
 pub effect Semaphore {
-  suspend handler Permits(n: Int): Permit
-  handler TryPermits(n: Int): Permit fails NoPermits
+  suspend dyn handler Permits(n: Int) -> Permit
+  dyn handler TryPermits(n: Int) -> Permit fails NoPermits
   fn available() -> Int
 }
 
@@ -237,7 +236,7 @@ pub effect Permit {
 }
 
 @intrinsic
-pub handler Semaphore(permits: Int): Semaphore
+pub dyn handler Semaphore(permits: Int) -> Semaphore
 
 pub error NoPermits
 
@@ -296,7 +295,7 @@ pub effect Queue[A] {
 }
 
 @intrinsic
-pub handler Queue[A](capacity: Int): Queue[A]
+pub dyn handler Queue[A](capacity: Int) -> Queue[A]
 
 pub error QueueClosed
 ```

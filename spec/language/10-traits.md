@@ -25,7 +25,7 @@ trait Decode {
 }
 ```
 
-- `self` is the first parameter, and its type is `Self` (the implementing type). Only trait and impl functions can take `self` as a parameter. A `self` parameter of any other function, `self` in an expression that is neither in a function that takes `self` nor in a handler outside its init, and `Self` as a type outside a trait or impl are compile errors (E2108). `Self` as a value is written only to construct the handler value in the init of a handler (`Self` or `Self(...)`, `[effect.handler]`). Elsewhere in a handler it is a compile error (E4005), and outside a handler, including in a trait or impl, it is E2108.
+- `self` is the first parameter, and its type is `Self` (the implementing type). Only trait and impl functions can take `self` as a parameter. A `self` parameter of any other function, `self` in an expression that is neither in a function that takes `self` nor in a handler outside its init (nor inside `provide { ... }` of a `dyn handler`, `[effect.dyn-handler]`), and `Self` as a type outside a trait or impl are compile errors (E2108). `Self` as a value is written only to construct the handler value in the init of a handler (`Self` or `Self(...)`, `[effect.handler]`; not used in `dyn handler`). Elsewhere in a handler it is a compile error (E4005), and outside a handler, including in a trait or impl, it is E2108.
 - A trait function whose return type is omitted returns `()`.
 - A function can also be written without `self`. The expected return type determines which type's implementation is used.
 - A function with a body is a default implementation and can be omitted in an impl.
@@ -121,7 +121,7 @@ type User(id: Int, name: String, email: Email)
 - A derived Shaped of a type or an enum is `Std.Shape.visit(name, visiting, build)`, where build makes a Record of its fields (or Variants of its variants), each field through `Shaped.shape_in` with the visiting it is given. The name of a type with type parameters is `Std.Shape.generic_name(name, shapes)`, with the shapes of its type arguments in order. The name is the name of the type without its module, so two types of the same name in different modules have the same name in their shapes: one met while the other is being read is `Ref(name)`, the same as a type met again inside itself. Give such types distinct names, or write the impl of one by hand with a distinct name.
 - In all three, the key of a field is the argument of its `@key` attribute if it has one, and its name otherwise; the tag of a variant is the argument of its `@tag` attribute if it has one, and its name otherwise. The names in `Field` and `Variant` of a derived Shaped are these keys and tags.
 - A derived ObjectKey of an enum whose variants all have no contents writes the tag of the variant as the key and reads a key by the tags; a key that is no tag fails with `DecodeError(expected: "one of A, B", actual: the key, path: [])`. A derived ObjectKey of a type with exactly one field delegates `to_key` and `from_key` to the ObjectKey of that field. Deriving ObjectKey for any other type is a compile error (E3311).
-- Decode and ObjectKey cannot be derived for an opaque type (E3308): a derived Decode or ObjectKey constructs the value without the functions of its module that check it. Encode and Shaped can be derived for an opaque type, and show its contents, as Show does. None of Encode, Decode, ObjectKey and Shaped can be derived for an `@external type` without fields (E3308): its values are host objects, with no fields to write, read or describe (12.3).
+- Decode and ObjectKey cannot be derived for an opaque type (E3308): a derived Decode or ObjectKey constructs the value without the functions of its module that check it. Encode and Shaped can be derived for an opaque type, and show its contents, as Show does. None of Encode, Decode, ObjectKey and Shaped can be derived for an `@external type` (E3308): its values are host objects, with no fields to write, read or describe (12.3).
 - If the type of a field does not satisfy the trait, the trait cannot be derived (E3302). The diagnostic points at the trait name written in derive, and failures for the same type are combined into one. Ord cannot be derived for a type with a Float field, so if an order is needed, define it with a hand-written impl (10.6).
 - Types other than primitive types, tuples, List and Option satisfy none of Eq, Ord and Show unless a derive or an impl is written. Nothing is derived implicitly.
 - derive can be written on an opaque type. A derived Show shows the contents, so if you do not want to show them, use a hand-written impl (for a value of a type that does not satisfy Show, only dbg shows the contents. 10.6).
@@ -197,7 +197,7 @@ The traits of primitive types, tuples, List and Option are as follows.
 
 - Int, Int64, UInt8, UInt, UInt64, String and Bool satisfy Eq, Ord and Show. Float satisfies Eq and Show, and does not satisfy Ord.
 - Tuples, List and Option satisfy a trait when their element types satisfy it (Eq of `List[A]` requires `A: Eq`). Ord compares lexicographically.
-- Experimental (`option-error-operators`). `Result[A, E]` satisfies `Eq`, `Ord`, or `Show` when both `A` and `E` do (`[api.result]`).
+- `Result[A, E]` satisfies `Eq`, `Ord`, or `Show` when both `A` and `E` do (`[api.result]`).
 - The compiler owns the implementations for primitive types and tuples. The implementations for List and Option are written as impls in the core source (`impl List[A: Eq]: Eq`).
 - Comparing and displaying a type that consists only of derived implementations MAY be executed by a process that walks the structure of the value instead of calling the generated impls. The result is the same.
 - Bool's Show is `True` / `False` (the constructor names).
@@ -219,7 +219,7 @@ dbg (15.1) is the only exception: it does not require Show and shows a value of 
 - A type that satisfies Show is displayed the same as with inspect.
 - A type that does not satisfy Show is represented in the same constructing form as a derived Show. Where an inner value's type satisfies Show, that part uses the Show implementation. The contents of opaque types are also shown.
 - A function value is shown as `<fn>`.
-- A value of an `@external type` is shown as `<external Name>`, where `Name` is the name of the type, on every target. Its contents belong to the host and are not shown. A State, a Semaphore, a Queue and a Generator, which the runtime holds, are shown as `<state>`, `<semaphore>`, `<queue>` and `<generator>` (8.8, 11.8, 11.9, `[api.std.generator]`).
+- A value of an `@external type` is shown as `<external Name>`, where `Name` is the name of the type, on every target. Its contents belong to the host and are not shown. A Task, a State, a Semaphore, a Queue and a Generator, which the runtime holds, are shown as `<task>`, `<state>`, `<semaphore>`, `<queue>` and `<generator>` (11.2, 8.8, 11.8, 11.9, `[api.std.generator]`).
 - This constructing form is only written to standard error, and a program has no way to receive it as a string. Strings shown to users are made with interpolation and Show.
 
 ## 10.7 What traits do not have `[trait.not]`

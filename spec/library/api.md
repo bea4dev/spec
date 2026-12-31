@@ -21,8 +21,8 @@ This document defines the API of the `.emel` sources bundled with the compiler. 
 | `todo` | `todo() -> Never` | intrinsic | A defect with `not yet implemented` |
 | `dbg` | `dbg[A](value: A) -> A uses { Io }` | intrinsic | Writes the debug representation to standard error and returns the value. Does not require Show. For a type that satisfies Show, the same as `inspect`; for a type that does not, the constructed form (values inside that satisfy Show use Show, functions are `<fn>`) |
 | `inspect` | `inspect[A: Show](value: A) -> String` | intrinsic | The debug representation. The result of the Show implementation; a String is enclosed in `"` even at the top level |
-| `ParseError` | `error ParseError(input: String)` | Emela | A malformed input to `Int.parse`, `Float.parse`, `Bool.parse`, `Instant.parse` (`[api.std.instant]`), `Duration.parse` (`[api.std.duration]`), `Number.parse` (`[api.std.dynamic.number]`), or `decode_query` (`[api.std.http.request]`). `input` is the whole input |
-| `Result` | Experimental (`option-error-operators`). `enum Result[A, E] { Ok(A), Err(E) }` | Emela | A success value or a single error value (`[api.result]`). `E` MUST be a single error type (E3202) |
+| `ParseError` | `error ParseError(input: String)` | Emela | A malformed input to `Int.parse`, `UInt8.parse`, `UInt.parse`, `UInt64.parse`, `Float.parse`, `Bool.parse`, `Instant.parse` (`[api.std.instant]`), `Duration.parse` (`[api.std.duration]`), `Number.parse` (`[api.std.dynamic.number]`), or `decode_query` (`[api.std.http.request]`). `input` is the whole input |
+| `Result` | `enum Result[A, E] { Ok(A), Err(E) }` | Emela | A success value or a single error value (`[api.result]`). `E` MUST be a single error type (E3202) |
 
 impl (`[trait.derive]`): ParseError has `derive Show` (its contents are shown when it reaches main or a test; `[dyn.error]`).
 
@@ -87,11 +87,11 @@ impl (`[trait.builtin]`): `impl List[A: Eq]: Eq`, `impl List[A: Ord]: Ord`, `imp
 
 impl (`[trait.builtin]`): `impl Option[A: Eq]: Eq`, `impl Option[A: Ord]: Ord`, `impl Option[A: Show]: Show`. Ord is `None < Some(_)`, and Show is `Some(1)`, `None`.
 
-Experimental (`option-error-operators`). The module also declares `pub error Missing derive Eq, Show`, which postfix `!` raises on `None` and postfix `?` converts into `None` (`[error.escape]`). It is not in the Prelude, and is written qualified, as `Option.Missing`.
+The module also declares `pub error Missing derive Eq, Show`, which postfix `!` raises on `None` and postfix `?` converts into `None` (`[error.escape]`). It is not in the Prelude, and is written qualified, as `Option.Missing`.
 
 ### Result (`core/result.emel`) `[api.result]`
 
-Experimental (`option-error-operators`). `enum Result[A, E] { Ok(A), Err(E) }` (`[api.prelude]`), where `E` MUST be a single error type (E3202). Only minimal conversion, extraction, and predicate functions are provided (`map`, `and_then`, and `map_err` are intentionally omitted).
+`enum Result[A, E] { Ok(A), Err(E) }` (`[api.prelude]`), where `E` MUST be a single error type (E3202). Only minimal conversion, extraction, and predicate functions are provided (`map`, `and_then`, and `map_err` are intentionally omitted).
 
 | Function | Signature | Implementation | Description |
 |---|---|---|---|
@@ -177,7 +177,7 @@ The shift rules are the same as for Int (`[api.int]`).
 
 ### UInt8 (`core/uint8.emel`) `[api.uint8]`
 
-Experimental (`unsigned-int`). An 8-bit unsigned integer, 0 to 255 (`[target.number]`). The module is not found in a module that does not enable the feature (`[data.basic]`).
+An 8-bit unsigned integer, 0 to 255 (`[target.number]`).
 
 | Function | Signature | Implementation | Description |
 |---|---|---|---|
@@ -195,7 +195,7 @@ Experimental (`unsigned-int`). An 8-bit unsigned integer, 0 to 255 (`[target.num
 
 ### UInt (`core/uint.emel`) `[api.uint]`
 
-Experimental (`unsigned-int`). A 32-bit unsigned integer, 0 to 2^32 - 1 (`[target.number]`). The module is not found in a module that does not enable the feature (`[data.basic]`).
+A 32-bit unsigned integer, 0 to 2^32 - 1 (`[target.number]`).
 
 | Function | Signature | Implementation | Description |
 |---|---|---|---|
@@ -214,7 +214,7 @@ Experimental (`unsigned-int`). A 32-bit unsigned integer, 0 to 2^32 - 1 (`[targe
 
 ### UInt64 (`core/uint64.emel`) `[api.uint64]`
 
-Experimental (`unsigned-int`). A 64-bit unsigned integer, 0 to 2^64 - 1 (`[target.number]`). The module is not found in a module that does not enable the feature (`[data.basic]`).
+A 64-bit unsigned integer, 0 to 2^64 - 1 (`[target.number]`).
 
 | Function | Signature | Implementation | Description |
 |---|---|---|---|
@@ -498,7 +498,7 @@ impl (`[trait.builtin]`): `impl Set[A: Eq]: Eq`, `impl Set[A: Show]: Show` (`Set
 | `attempt`, `errors_of` | `attempt[A](f: fn() -> A fails DecodeErrors) -> Attempt[A]`, `errors_of[A](a: Attempt[A]) -> List[DecodeError]` | Keep the failures of `f` instead of failing, and read them back (empty for Decoded) |
 | `field_all`, `index_all` | `field_all[A](value: Dynamic, name: String, decoder) -> A fails DecodeErrors`, `index_all[A](n: Int, decoder) -> decoder` | `field` and `index` for a decoder that fails with DecodeErrors; the key or the position is added in front of the path of every failure |
 | `ObjectKey` | `trait ObjectKey: Ord { fn to_key(self) -> String; fn from_key(key: String) -> Self fails DecodeError }` | The keys of a Map written as Fields |
-| `string`, `bytes`, `bool`, `int`, `int64`, `uint8`, `uint`, `uint64`, `float` | `fn(value: Dynamic) -> A fails DecodeError` | Read a value of a basic type. `bytes` reads only Binary. The integer readers accept a number whose value is an integer in the range of the type (`1.0`, `1e3`). Experimental (`unsigned-int`). `uint8`, `uint` and `uint64` |
+| `string`, `bytes`, `bool`, `int`, `int64`, `uint8`, `uint`, `uint64`, `float` | `fn(value: Dynamic) -> A fails DecodeError` | Read a value of a basic type. `bytes` reads only Binary. The integer readers accept a number whose value is an integer in the range of the type (`1.0`, `1e3`) |
 | `list`, `optional`, `dict` | `fn(decoder) -> decoder` | Read Items, Null or a value, and Fields with each value read by `decoder` |
 | `index` | `index[A](n: Int, decoder) -> decoder` | Read the element `n` of Items. Fewer elements is a DecodeError |
 | `items` | `items(value: Dynamic, n: Int) -> List[Dynamic] fails DecodeError` | The elements of Items that has exactly `n` elements. Any other number is `DecodeError(expected: "n items", ...)` |
@@ -525,9 +525,9 @@ impl: Eq, Ord and Show are derived. Encode: `to_dynamic` writes Absent and Null 
 | `Number` | `opaque type Number` | A decimal number of any size and precision: a sign, digits and an exponent. Two numbers that denote the same value are equal (`1.0` and `1e0`) |
 | `OutOfRange` | `error OutOfRange(number: Number)` | A number that the target type cannot hold |
 | `parse` | `parse(s: String) -> Number fails ParseError` | Read a number in the JSON grammar. Fails also when the exponent is outside the range of Int |
-| `from_int`, `from_int64`, `from_uint8`, `from_uint`, `from_uint64` | `from_int(n: Int) -> Number` and the same for each type | Exact. Experimental (`unsigned-int`). `from_uint8`, `from_uint` and `from_uint64` |
+| `from_int`, `from_int64`, `from_uint8`, `from_uint`, `from_uint64` | `from_int(n: Int) -> Number` and the same for each type | Exact |
 | `from_float` | `from_float(f: Float) -> Option[Number]` | None for NaN and ±Infinity |
-| `to_int`, `to_int64`, `to_uint8`, `to_uint`, `to_uint64` | `to_int(n: Number) -> Int fails OutOfRange` and the same for each type | Fails for a number that is not an integer or is outside the range. Experimental (`unsigned-int`). `to_uint8`, `to_uint` and `to_uint64` |
+| `to_int`, `to_int64`, `to_uint8`, `to_uint`, `to_uint64` | `to_int(n: Number) -> Int fails OutOfRange` and the same for each type | Fails for a number that is not an integer or is outside the range |
 | `to_float` | `to_float(n: Number) -> Float` | The nearest Float |
 | `to_string` | `to_string(n: Number) -> String` | In the JSON grammar. An integer of up to 21 digits is written in full, a short fraction with a point, the rest with an exponent |
 
@@ -535,7 +535,7 @@ impl: Eq, Ord and Show are derived. Encode: `to_dynamic` writes Absent and Null 
 
 | Declaration | Contents | Description |
 |---|---|---|
-| `Shape` | `enum Shape { Bool, Int, Int64, UInt8, UInt, UInt64, Float, String, Bytes, Any, List(Shape), Option(Shape), Map(key: Shape, value: Shape), Record(name: String, fields: List[Field]), Variants(name: String, variants: List[Variant]), Ref(String), Named(name: String, shape: Shape), Annotated(shape: Shape, notes: List[(String, Dynamic)]) }` | The shape of a type, without a value. The variants are named after the types they describe and are written with the module (`Shape.Int`, `Shape.List(Shape.String)`). `Any` is the shape of Dynamic. `Ref` is a record or enum that appears again inside itself. `Named` is a type known by its name with the shape of its contents (an opaque type). `Annotated` carries notes; a reader passes on the keys it does not know. Experimental (`unsigned-int`). `UInt8`, `UInt` and `UInt64` |
+| `Shape` | `enum Shape { Bool, Int, Int64, UInt8, UInt, UInt64, Float, String, Bytes, Any, List(Shape), Option(Shape), Map(key: Shape, value: Shape), Record(name: String, fields: List[Field]), Variants(name: String, variants: List[Variant]), Ref(String), Named(name: String, shape: Shape), Annotated(shape: Shape, notes: List[(String, Dynamic)]) }` | The shape of a type, without a value. The variants are named after the types they describe and are written with the module (`Shape.Int`, `Shape.List(Shape.String)`). `Any` is the shape of Dynamic. `Ref` is a record or enum that appears again inside itself. `Named` is a type known by its name with the shape of its contents (an opaque type). `Annotated` carries notes; a reader passes on the keys it does not know |
 | `Field` | `type Field(name: String, shape: Shape)` | A field of a record or of named contents |
 | `Variant` | `type Variant(name: String, contents: Contents)` | A variant of an enum |
 | `Contents` | `enum Contents { NoFields, PositionalFields(List[Shape]), NamedFields(List[Field]) }` | The contents of a variant, in the form they are declared in |
@@ -554,8 +554,6 @@ impl: Eq, Ord and Show are derived. Encode: `to_dynamic` writes Absent and Null 
 | `generic_name` | `generic_name(name: String, arguments: List[Shape]) -> String` | `name` followed by the names of `arguments` in brackets, or `name` alone without arguments |
 
 impl: Bool, Int, Int64, UInt8, UInt, UInt64, Float, String, Bytes, Instant, Duration, Dynamic, `List[A]`, `Array[A]`, `Set[A]`, `Option[A]` and `Map[K, V]` have Shaped. The shape of Instant is `Named("Instant", Shape.format(Shape.String, "date-time"))`. The shape of Duration is `Named("Duration", Shape.String)`. It has no `format` note, because the text that Encode writes (`1500ms`) is not an ISO 8601 duration. The shape of Bytes is `Bytes`, and the shapes of `Array[A]` and `Set[A]` are `List` of the shape of `A`. The impls of `List`, `Array`, `Set`, `Option` and `Map` pass `visiting` on to their type arguments.
-
-- Experimental (`unsigned-int`). A module that does not enable the feature does not see the variants `UInt8`, `UInt` and `UInt64` (`[data.basic]`). Its matches on Shape do not count them: a match that covers every other variant is exhaustive (`[fn.match]`), and a value of these variants that reaches it matches no arm, which is a defect (`[dyn.order]`).
 
 The notes defined by `Std.Shape` are `"description"`, `"pattern"`, `"format"`, `"minimum"`, `"maximum"`, `"min_length"`, `"max_length"`, `"min_items"` and `"max_items"`, each with the value its function above writes. Notes are only described: the notes do not change which values a shape describes, and nothing in `Std.Shape` checks them. Other notes may be added with `annotate`.
 
@@ -577,26 +575,16 @@ The mutable state of `[effect.state]`. The handler State is built in.
 | Declaration | Signature | Implementation | Description |
 |---|---|---|---|
 | `State` (effect) | `effect State[S] { fn get() -> S; fn set(value: S) -> (); fn update(f: fn(S) -> S) -> () }` | Emela | Reads and writes a state of type `S` |
-| `State` (handler) | `@intrinsic handler State[S](initial: S): State[S]` | intrinsic | Opens a state whose initial value is `initial`. Its release does nothing |
-| `run` | `run[S, A, E, R](initial: S, body: fn() -> A fails E uses { State[S], R }) -> (A, S) fails E uses { R }` | Emela | `@deprecated`, remains for one minor version. Opens `State(initial)` without a name, runs `body`, and returns the value and the final state. On failure, the state is discarded |
+| `State` (handler) | `@intrinsic dyn handler State[S](initial: S) -> State[S]` | intrinsic | Opens a state whose initial value is `initial`. Its release does nothing |
 
 ```emel
 import Std.State.{State}
-
-fn count() -> Int uses { State[Int] } {
-  st <- State[Int]
-  st.update(|n| n + 1)
-  st.get()
-}
 
 fn bump(c: use State[Int]) {
   c.update(|n| n + 1)
 }
 
 fn main() {
-  with State(0) {
-    n = count()
-  }
   with hits = State(0), misses = State(0) {
     bump(hits)
     last = (hits.get(), misses.get())
@@ -690,8 +678,8 @@ The platform layer and the test layer (`[lib.layers]`).
 | Declaration | Contents | Description |
 |---|---|---|
 | `Console` | `effect Console { fn print_line(text: String) -> (); fn print_error_line(text: String) -> () }` | Writes one line at a time to standard output and standard error. Does not fail |
-| `SystemConsole` | `handler SystemConsole: Console` | The host's standard output and standard error (`console.log` and `console.error` on JS, `stdout` and `stderr` on native). Has no state |
-| `TestConsole` | `handler TestConsole: Console` | Appends the lines of `print_line` to `State[List[String]]` in the order written. Discards `print_error_line`. Listed together with an item `State(...)` (`[effect.state]`) |
+| `SystemConsole` | `handler SystemConsole: Console` | The host's standard output and standard error (`console.log` and `console.error` on JS, `stdout` and `stderr` on native). What it uses on WASM is in `[target.wasm.external]`. Has no state |
+| `TestConsole` | `handler TestConsole(out: use State[List[String]], err: use State[List[String]]): Console` | Appends the lines of `print_line` to the state `out` and those of `print_error_line` to the state `err`, in the order written (`[effect.state]`). init takes the two capabilities: `TestConsole(out:, err:)` |
 
 ```emel
 import Std.Console.{Console, SystemConsole}
@@ -718,16 +706,13 @@ The platform layer and the test layer (`[lib.layers]`). What the process has exa
 | error | `InvalidInput`, `StdinFailure(message: String)` | InvalidInput when standard input is not valid UTF-8. StdinFailure when the host cannot read standard input; `message` is the host's text |
 | `Stdin` | `effect Stdin { suspend fn read_line() -> Option[String] fails InvalidInput \| StdinFailure; suspend fn read_text() -> String fails InvalidInput \| StdinFailure }` | Reads standard input as text (UTF-8). `read_line` returns the next line without its line terminator, and `None` at the end of the input. `read_text` returns the rest of the input, line terminators included, and `""` at the end of the input |
 | `SystemStdin` | `handler SystemStdin: Stdin` | The standard input of the process. `process.stdin` on JS and file descriptor 0 on native. Requires Async and `Io`. Has no state |
-| `StdinLines` | `type StdinLines(lines: List[String])` | The state of TestStdin: the lines not read yet |
-| `TestStdin` | `handler TestStdin: Stdin` | Kept in `State[StdinLines]` and resumes immediately. Does not raise InvalidInput or StdinFailure |
+| `TestStdin` | `handler TestStdin(lines: use State[List[String]]): Stdin` | Reads the lines not read yet from the state `lines`, whose capability init takes (`TestStdin(lines:)`), and answers on the spot. Does not raise InvalidInput or StdinFailure |
 | `Stdout` | `effect Stdout { fn print(text: String) -> (); fn print_line(text: String) -> () }` | Writes to the standard output of the process. `print` writes `text` as is, and `print_line` writes `text` followed by `\n`. Does not fail |
 | `Stderr` | `effect Stderr { fn print(text: String) -> (); fn print_line(text: String) -> () }` | The same for the standard error of the process |
 | `SystemStdout` | `handler SystemStdout: Stdout` | File descriptor 1, written synchronously, on JS, `stdout` on native, and `write-via-stream` of `wasi:cli/stdout@0.3.0` on WASM. Has no state |
 | `SystemStderr` | `handler SystemStderr: Stderr` | File descriptor 2, written synchronously, on JS, `stderr` on native, and `write-via-stream` of `wasi:cli/stderr@0.3.0` on WASM. Has no state |
-| `StdoutText` | `type StdoutText(text: String)` | The state of TestStdout: everything written so far |
-| `StderrText` | `type StderrText(text: String)` | The state of TestStderr: everything written so far |
-| `TestStdout` | `handler TestStdout: Stdout` | Appends what is written to `text` of `State[StdoutText]`, with `\n` after the text of `print_line` |
-| `TestStderr` | `handler TestStderr: Stderr` | Appends what is written to `text` of `State[StderrText]`, with `\n` after the text of `print_line` |
+| `TestStdout` | `handler TestStdout(out: use State[String]): Stdout` | Appends what is written to the state `out`, whose capability init takes (`TestStdout(out:)`), with `\n` after the text of `print_line` |
+| `TestStderr` | `handler TestStderr(err: use State[String]): Stderr` | Appends what is written to the state `err`, whose capability init takes (`TestStderr(err:)`), with `\n` after the text of `print_line` |
 | `ExitCode` | `opaque type ExitCode` | The exit code of a program. Its contents are an Int from 0 to 255 |
 | `exit_code` | `exit_code(code: Int) -> ExitCode` | The exit code `code`. A `code` outside 0 to 255 is a defect. Implemented in Emela |
 | `exit_code_to_int` | `exit_code_to_int(code: ExitCode) -> Int` | The number of the exit code. Implemented in Emela |
@@ -756,7 +741,7 @@ Stdin:
 - Waiting for input does not stop other tasks on any target.
 - SystemStdin does not hold the host open: a program that has no operation of Stdin waiting ends when its main ends, even if standard input is still open (a terminal, for example).
 - Under `emela test`, standard input is not passed to the program (`[cmd.test.output]`). SystemStdin reads it as an empty input.
-- `read_line` of TestStdin removes the first element of `lines` and returns it, or returns `None` when `lines` is empty. `read_text` returns the elements of `lines` joined with `\n` and sets `lines` to `[]`.
+- `read_line` of TestStdin removes the first element of the list in the state `lines` and returns it, or returns `None` when the list is empty. `read_text` returns the elements of the list joined with `\n` and sets the state to `[]`.
 
 Stdout and Stderr:
 
@@ -776,7 +761,7 @@ ExitCode:
 - The constants are named with the prefix `EXIT_` because a const is used through an import, not as a qualified name (`[grammar.expr]`), so its name appears in user code on its own.
 - The upper bound 255 comes from the exit status of POSIX processes and the argument of `exit-with-code` of WASI, which are 8 bits wide.
 
-impl (`[trait.derive]`): StdinLines has `derive Eq, Show`. Both errors have `derive Show`.
+impl (`[trait.derive]`): both errors have `derive Show`.
 
 impl of `ExitCode` (`[trait.derive]`, `[trait.builtin]`): `derive Eq, Show`. The Show impl gives `ExitCode(2)`.
 
@@ -814,8 +799,8 @@ fn main() {
 | Declaration | Contents | Description |
 |---|---|---|
 | `Clock` | `effect Clock { suspend fn sleep(ms: Int) -> (); fn now() -> Instant }` | Waits (a negative value is the same as 0). The current point in time |
-| `SystemClock` | `handler SystemClock: Clock` | `sleep` waits on `setTimeout` through an `@external suspend fn` (an interruption clears the timer, `[ext.call]`), and `now` is `Date.now()` (`timespec_get` on native). On native, `sleep` waits on a timer of the runtime's event loop (`em_after`); when interrupted, it completes at once and clears the timer (`[ext.c-host]`). Has no state. Requires Async (`[effect.async]`) and `Io` (`[effect.host-access]`) |
-| `TestClock` | `handler TestClock: Clock` | The time is a virtual time in `State[Instant]` (`[effect.state]`). `sleep(ms)` waits for the virtual time to advance, and `now` is that time |
+| `SystemClock` | `handler SystemClock: Clock` | `sleep` waits on `setTimeout` through an `@external suspend fn` (an interruption clears the timer, `[ext.call]`), and `now` is `Date.now()` (`timespec_get` on native). On native, `sleep` waits on a timer of the runtime's event loop (`em_after`); when interrupted, it completes at once and clears the timer (`[ext.c-host]`). What it uses on WASM is in `[target.wasm.external]`. Has no state. Requires Async (`[effect.async]`) and `Io` (`[effect.host-access]`) |
+| `TestClock` | `handler TestClock(now: use State[Instant]): Clock` | The time is a virtual time (`[effect.state]`) in the state `now`, whose capability init takes (`TestClock(now:)`). `sleep(ms)` waits until the virtual time reaches its scheduled wake-up time, and `now` is the virtual time |
 
 - The time that sleep waits follows the precision of the timer, and its accuracy is not guaranteed.
 - When a TestClock sleep wakes up, if the time in the state is already later than the wake-up time, the time is not advanced (nor moved back).
@@ -825,7 +810,7 @@ fn main() {
 | Declaration | Contents | Description |
 |---|---|---|
 | `Random` | `effect Random { fn int() -> Int; fn float() -> Float }` | A value uniform over the whole range of Int. A value uniform over 0 inclusive to 1 exclusive |
-| `SystemRandom` | `handler SystemRandom: Random` | Draws with `crypto.getRandomValues` on JS, and `arc4random_buf` (macOS) or `getrandom` (Linux) on native. Has no state |
+| `SystemRandom` | `handler SystemRandom: Random` | Draws with `crypto.getRandomValues` on JS, and `arc4random_buf` (macOS) or `getrandom` (Linux) on native. What it uses on WASM is in `[target.wasm.external]`. Has no state |
 
 - `float` of SystemRandom returns a uniform 53-bit integer divided by 2^53. Every value from 0 inclusive to 1 exclusive in steps of 2^-53 appears with the same probability.
 
@@ -834,7 +819,7 @@ fn main() {
 | Declaration | Contents | Description |
 |---|---|---|
 | `Env` | `effect Env { fn get(name: String) -> Option[String] }` | The value of an environment variable. `None` if it is not set. An empty value is `Some("")` |
-| `SystemEnv` | `handler SystemEnv: Env` | Reads `process.env` on JS and `getenv` on native. Has no state |
+| `SystemEnv` | `handler SystemEnv: Env` | Reads `process.env` on JS and `getenv` on native. What it uses on WASM is in `[target.wasm.external]`. Has no state |
 
 - The System handler requires the host kind `ProcessHost` (`[effect.host-kind]`).
 - `get` of SystemEnv sees only names set as environment variables of the process. Even on the JS host, it does not pick up names from the object prototype (such as `toString`) as values.
@@ -845,11 +830,11 @@ Concurrency (`[task]`). Used with `import Std.Task.{Tasks}`.
 
 | Declaration | Signature | Implementation | Description |
 |---|---|---|---|
-| `Task` | `@external type Task[A] uses Tasks` | runtime | A task started in a group. A capability-bound type of Tasks: cannot leave the with of the group (`[task.group]`) |
+| `Task` | `@intrinsic type Task[A] uses Tasks` | intrinsic | A task started in a group. A capability-bound type of Tasks: cannot leave the with of the group (`[task.group]`) |
 | `Tasks` (effect) | `@intrinsic effect Tasks[E, R] { fn start[A](f: fn() -> A fails E uses { R }) -> Task[A]; suspend fn join[A](task: Task[A]) -> A }` | built-in | The capability to start tasks whose results are awaited, and to wait for them. Only the handler `Tasks` provides it |
 | `Spawn` | `@intrinsic effect Spawn[E, R] { fn start(f: fn() -> () fails E uses { R }) -> () }` | built-in | The capability to start tasks whose results are not awaited. Only `Background` provides it |
-| `Tasks` (handler) | `@intrinsic handler Tasks[E, R]: Tasks[E, R]` | intrinsic | When the body ends, interrupts the tasks left and waits until they have unwound. A failure of a task interrupts its siblings and fails the with |
-| `Background` | `@intrinsic handler Background[E, R]: Spawn[E, R]`, `init(on_failure: fn(Cause[E]) -> () uses { R })` | intrinsic | When the body ends, waits until the tasks have ended. It does not close, so a start on it is never a defect. A failure of a task goes to `on_failure` (`[task.background]`) |
+| `Tasks` (handler) | `@intrinsic dyn handler Tasks[E, R]() -> Tasks[E, R]` | intrinsic | When the body ends, interrupts the tasks left and waits until they have unwound. A failure of a task interrupts its siblings and fails the with |
+| `Background` | `@intrinsic dyn handler Background[E, R](on_failure: fn(Cause[E]) -> () uses { R }) -> Spawn[E, R]` | intrinsic | When the body ends, waits until the tasks have ended. It does not close, so a start on it is never a defect. A failure of a task goes to `on_failure` (`[task.background]`) |
 | `join` | `join[A](task: Task[A]) -> A` | intrinsic | Waits for the task to finish and returns its value |
 | `all` | `all[A, E, R](fs: List[fn() -> A fails E uses { R }]) -> List[A] fails E uses { R }` | Emela | Runs all of them concurrently and collects the results in the original order |
 | `race` | `race[A, E, R](fs: List[fn() -> A fails E uses { R }]) -> A fails E uses { R }` | Emela | Takes the first one to finish, a value or a failure, and interrupts the rest |
@@ -887,9 +872,9 @@ Used with `import Std.Semaphore.{Semaphore}` (`[task.semaphore]`).
 
 | Declaration | Signature | Implementation | Description |
 |---|---|---|---|
-| `Semaphore` (effect) | `@intrinsic effect Semaphore { suspend handler Permits(n: Int): Permit; handler TryPermits(n: Int): Permit fails NoPermits; fn available() -> Int }` | built-in | A fixed number of permits. `available` is the number of free permits |
+| `Semaphore` (effect) | `@intrinsic effect Semaphore { suspend dyn handler Permits(n: Int) -> Permit; dyn handler TryPermits(n: Int) -> Permit fails NoPermits; fn available() -> Int }` | built-in | A fixed number of permits. `available` is the number of free permits |
 | `Permit` | `@intrinsic effect Permit { fn count() -> Int }` | built-in | Permits held. `count` is how many |
-| `Semaphore` (handler) | `@intrinsic handler Semaphore(permits: Int): Semaphore` | intrinsic | Makes a semaphore with that many permits |
+| `Semaphore` (handler) | `@intrinsic dyn handler Semaphore(permits: Int) -> Semaphore` | intrinsic | Makes a semaphore with that many permits |
 | `NoPermits` | `error NoPermits` | Emela | TryPermits could not take the permits without waiting |
 | `with_permit` | `with_permit[A, E, R](s: use Semaphore, f: fn() -> A fails E uses { R }) -> A fails E uses { R }` | Emela | `with_permits(s, 1, f)` |
 | `with_permits` | `with_permits[A, E, R](s: use Semaphore, n: Int, f: fn() -> A fails E uses { R }) -> A fails E uses { R }` | Emela | Opens Permits of n, runs `f` in it, and gives them back however `f` ends |
@@ -903,7 +888,7 @@ Used with `import Std.Queue.{Queue}` (`[task.queue]`).
 | Declaration | Signature | Implementation | Description |
 |---|---|---|---|
 | `Queue` (effect) | `@intrinsic effect Queue[A] { suspend fn offer(value: A) -> () fails QueueClosed; suspend fn take() -> A fails QueueClosed; fn try_offer(value: A) -> Bool; fn try_take() -> Option[A]; fn size() -> Int; fn close() -> (); fn is_closed() -> Bool }` | built-in | Values in order, up to a capacity |
-| `Queue` (handler) | `@intrinsic handler Queue[A](capacity: Int): Queue[A]` | intrinsic | Makes an empty queue. Its release does nothing |
+| `Queue` (handler) | `@intrinsic dyn handler Queue[A](capacity: Int) -> Queue[A]` | intrinsic | Makes an empty queue. Its release does nothing |
 | `QueueClosed` | `error QueueClosed` | Emela | The queue is closed (and, for `take`, empty) |
 
 ### Std.Deferred (removed) `[api.std.deferred]`
@@ -919,7 +904,7 @@ A generator is a computation that produces values one at a time: it stops where 
 | `Step` | `enum Step[Y, A] { Yielded(Y), Done(A) } derive Eq, Show` | Emela | What `next` returns: a value yielded, or the value of the body |
 | `Yield` | `@intrinsic effect Yield[Y, I] { suspend fn yield(value: Y) -> I }` | built-in | Stops with a Y and is given an I |
 | `Generator` (effect) | `@intrinsic effect Generator[Y, I, A, E] { suspend fn next(input: I) -> Step[Y, A] fails E }` | built-in | A generator. E is an error set |
-| `Generator` (handler) | `@intrinsic handler Generator[Y, I, A, E, R](body: fn(use Yield[Y, I], I) -> A fails E uses { R }): Generator[Y, I, A, E]` | intrinsic | Makes a generator from `body`. Its release closes it |
+| `Generator` (handler) | `@intrinsic dyn handler Generator[Y, I, A, E, R](body: fn(use Yield[Y, I], I) -> A fails E uses { R }) -> Generator[Y, I, A, E]` | intrinsic | Makes a generator from `body`. Its release closes it |
 
 ```emel
 fn count(out: use Yield[Int, ()], from: Int) -> () {
@@ -955,14 +940,14 @@ Functions on sequences. A sequence is a function that takes a capability of Yiel
 |---|---|---|---|
 | `from_list` | `from_list[A](xs: List[A]) -> Seq[A, {}, {}]` | Emela | Yields the elements of `xs` in order |
 | `map` | `map[A, B, E, R](seq: Seq[A, E, R], f: fn(A) -> B fails {} uses {}) -> Seq[B, E, R]` | Emela | Yields `f(x)` for each element |
-| `filter` | `filter[A, E, R](seq: Seq[A, E, R], keep: fn(A) -> Bool fails {} uses {}) -> Seq[A, E, R]` | Emela | Yields the elements for which `keep` is True |
+| `filter` | `filter[A, E, R](seq: Seq[A, E, R], f: fn(A) -> Bool fails {} uses {}) -> Seq[A, E, R]` | Emela | Yields the elements for which `f` is True |
 | `take` | `take[A, E, R](seq: Seq[A, E, R], n: Int) -> Seq[A, E, R]` | Emela | Yields the first `n` elements, and then closes `seq`. When `n` is 0 or less, yields nothing and does not start `seq` |
-| `scan` | `scan[A, S, E, R](seq: Seq[A, E, R], init: S, f: fn(S, A) -> S fails {} uses {}) -> Seq[(S, A), E, R]` | Emela | Yields the accumulated value after each element, with the element (`(f(acc, x), x)`) |
+| `scan` | `scan[A, S, E, R](seq: Seq[A, E, R], from: S, f: fn(S, A) -> S fails {} uses {}) -> Seq[(S, A), E, R]` | Emela | Yields the accumulated value after each element, with the element (`(f(acc, x), x)`) |
 | `to_list` | `to_list[A, E, R](seq: Seq[A, E, R]) -> List[A] fails E uses { R }` | Emela | The elements in order |
-| `find` | `find[A, E, R](seq: Seq[A, E, R], matches: fn(A) -> Bool) -> Option[A] fails E uses { R }` | Emela | The first element for which `matches` is True. Closes `seq` there |
-| `fold` | `fold[A, S, E, R](seq: Seq[A, E, R], init: S, f: fn(S, A) -> S) -> S fails E uses { R }` | Emela | Folds from the front |
+| `find` | `find[A, E, R](seq: Seq[A, E, R], f: fn(A) -> Bool fails {} uses {}) -> Option[A] fails E uses { R }` | Emela | The first element for which `f` is True. Closes `seq` there |
+| `fold` | `fold[A, S, E, R](seq: Seq[A, E, R], from: S, f: fn(S, A) -> S fails {} uses {}) -> S fails E uses { R }` | Emela | Folds from the front |
 
-- The functions passed as `f`, `keep` and `matches` are pure. A transformation that uses effects is written as a `for` that yields.
+- The functions passed as `f` are pure. A transformation or a fold that uses effects is written with a `for` or with `next` of a generator (`[api.std.generator]`).
 
 ### Std.Http (`std/http.emel`, `std/http.mjs`) `[api.std.http]`
 
@@ -978,10 +963,10 @@ The client effect, its errors, and the entry adapter for HTTP services. Requests
 | `post` | `post(url: String, body: String) -> Response fails ... uses { Http }` | Sends a POST with a body |
 | `SystemHttp` | `handler SystemHttp: Http` | JS `fetch`. Follows redirects and does not store cookies. Requires Async and `Io` |
 | `TestServer` | `type TestServer(respond: fn(Request, Int) -> Option[Response], sent: List[Request])` | The counterpart of TestHttp. `respond` takes a request and its count (from 0) |
-| `TestHttp` | `handler TestHttp: Http` | The state is `State[TestServer]`. Appends the request to `sent` and resumes immediately with the response from `respond`. `None` means ConnectionFailed |
+| `TestHttp` | `handler TestHttp(server: use State[TestServer]): Http` | The state is `server`, whose capability init takes (`TestHttp(server:)`). Appends the request to `sent` and answers on the spot with the response from `respond`. `None` means ConnectionFailed |
 | `Incoming` | `@external type Incoming` | The request as the host handed it over. Used only when writing an export by hand |
 | `Outgoing` | `@external type Outgoing` | The response for the host to send |
-| `serve` | `serve[E, F](app: fn(Request) -> Response fails E uses { Spawn[F, { Async }], Async, ProcessHost }, incoming: Incoming) -> Outgoing uses { Async, ProcessHost }` | An entry adapter (`[ext.entry]`). `@entry(Http.serve)` makes the fn the entry of an HTTP service (`[lib.http-service]`) |
+| `serve` | `serve[E, F](app: fn(Request, use Spawn[F, { Async, ProcessHost }]) -> Response fails E uses { Async, ProcessHost }, incoming: Incoming) -> Outgoing uses { Async, ProcessHost }` | An entry adapter (`[ext.entry]`). `@entry(Http.serve)` makes the fn the entry of an HTTP service (`[lib.http-service]`) |
 
 - `request`, `add_header`, `header`, `headers`, `encode_query`, `require_ok`, and `response` remain for one minor version with `@deprecated`, pointing to their new places (`Request.new`, `Request.add_header`, `Response.header`, `Response.header_values`, `Request.encode_query`, `Response.require_ok`, `Response.new`).
 - The message of ConnectionFailed is the text of the host's exception. If cause information is available, the cause's code and text, joined by a space, are appended after `: ` (`fetch failed: ECONNREFUSED connect ECONNREFUSED 127.0.0.1:1234`). The text depends on the host.
@@ -1000,12 +985,11 @@ import Std.State.{State}
 
 @test
 fn fetches() {
-  server = TestServer(respond: |req, n| Some(Response.new(200, "ok")), sent: [])
-  with State(server), TestHttp {
-    res = Http.get("https://example.com")
+  start = TestServer(respond: |req, n| Some(Response.new(200, "ok")), sent: [])
+  with server = State(start) {
+    res = with TestHttp(server:) { Http.get("https://example.com") }
     assert res.body == "ok"
-    after <- State[TestServer]
-    assert List.length(after.get().sent) == 1
+    assert List.length(server.get().sent) == 1
   }
 }
 ```
@@ -1087,7 +1071,7 @@ pub fn read_exact(conn: Connection, n: Int) -> Bytes fails ConnectionClosed | Tc
 - There is no timeout. Write it with `Task.timeout` (`[task.combinators]`). When a fiber waiting in `connect`, `read`, `write` or `upgrade_tls` is interrupted, the wait is abandoned (`[ext.call]`, `[ext.c-host]`). The connection stays open.
 - The release of `SystemTcp` closes the connections it opened that are still open. A connection can be used only inside the with of the handler that opened it. Passing a connection to an operation, `close` included, after that with has ended, or passing it to another handler than the one that opened it, is a defect (``a connection was used outside the with of the handler that opened it``).
 - Two concurrent `read`s on the same connection, or two concurrent `write`s, are a defect (``two reads of a connection ran at once``, ``two writes of a connection ran at once``). A `read` and a `write` on the same connection MAY run concurrently.
-- Tcp is not Immediate (`[type.effect-bound]`), so it cannot be used inside the callback of an external function.
+- The operations of Tcp are `suspend fn`, so Tcp is not Immediate, and an effect set that contains it cannot be given to a type parameter `R: Immediate` (E4302, `[type.effect-bound]`).
 - `SystemTcp` requires the host kind ProcessHost (`[effect.host-kind]`): a page of a web browser has no TCP. It uses `node:net` and `node:tls` on JS. On native it resolves names with `getaddrinfo` on another thread and waits on non-blocking sockets with `em_on_readable` and `em_on_writable` (`[ext.c-host]`). On WASM it uses `wasi:sockets@0.3.0`, and performs TLS inside the component (`[target.wasm.external]`). `upgrade_tls` has no native implementation yet, and calling it on native is a compile error (E5001).
 
 impl (`[trait.derive]`): Every error has `derive Show` (their contents are shown when they reach main or a test; `[dyn.error]`).
@@ -1113,7 +1097,7 @@ The platform layer and the test layer (`[lib.layers]`). Runs another program and
 | `SystemCommand` | `handler SystemCommand: Command` | `node:child_process` on JS, `posix_spawn` on native. Requires Async, `Io` and ProcessHost. Bundled in `Process` (`[api.std.process]`) |
 | `Answer` | `enum Answer { Ran(output: Output), NotFound, TooLarge, CannotStart(message: String) }` | What TestCommand does for a request: return `output`, or fail with ProgramNotFound, OutputTooLarge or CommandFailure |
 | `CommandScript` | `type CommandScript(respond: fn(Request, Int) -> Option[Answer], received: List[Request])` | The state of TestCommand. `respond` takes a request and its count (from 0) |
-| `TestCommand` | `handler TestCommand: Command` | Requires `State[CommandScript]` |
+| `TestCommand` | `handler TestCommand(script: use State[CommandScript]): Command` | The state is `script`, whose capability init takes (`TestCommand(script:)`). Answers on the spot |
 
 ```emel
 pub effect Command {
@@ -1161,13 +1145,14 @@ pub fn run_success(request: Request) -> Output
   | The name of an environment variable is empty or contains `=` | ``the name of an environment variable is empty or contains `=` `` |
   | This process runs on Windows, or on a JS host without `node:child_process` | `running a program is not supported on this platform` |
 - When the program has written more than `max_output` bytes to its standard output, or to its standard error, it is stopped and `run` fails with OutputTooLarge. What it wrote is dropped.
-- The program runs in a session and a process group of its own, which the programs it starts belong to unless they leave them. It has no controlling terminal, so opening the terminal fails in it. To stop the program is to send SIGTERM to the group, and SIGKILL if something of the group is left after an implementation-defined time, and to wait until all of it has ended.
+- The program runs in a session and a process group of its own, which the programs it starts belong to unless they leave them. It has no controlling terminal, so opening the terminal fails in it. To stop the program is to send SIGTERM to the group, and SIGKILL if something of the group is left after an implementation-defined time, and to wait until all of it has ended. SIGKILL does not end a process that waits inside the kernel before that wait is over, so the wait MAY have a limit when a signal ends this process or the launch ends (below).
 - When the fiber waiting in `run` is interrupted, the program is stopped, and the interruption goes on after that (`[task.interrupt]`). There is no timeout: write it with `Task.timeout` (`[task.combinators]`). Several `run`s MAY wait at the same time.
 - When SIGINT, SIGTERM or SIGHUP ends this process, every program that `SystemCommand` is running is stopped first, and then the process ends by that signal. No fiber of this program runs in between. A signal that the process ignores stops nothing.
-- Command is not Immediate (`[type.effect-bound]`), so it cannot be used inside the callback of an external function.
+- In that case, and when the launch ends while a program is being stopped, `SystemCommand` MAY stop waiting for the program an implementation-defined time after it has sent SIGKILL. When the fiber waiting in `run` is interrupted, it MUST NOT: the interruption goes on only after all of the program has ended.
+- The operation of Command is a `suspend fn`, so Command is not Immediate, and an effect set that contains it cannot be given to a type parameter `R: Immediate` (E4302, `[type.effect-bound]`).
 - `SystemCommand` requires the host kind ProcessHost (`[effect.host-kind]`). It is not available on WASM (`[target.wasm.external]`). On Windows, and on a JS host without `node:child_process`, its `run` fails with CommandFailure without starting anything (above).
 - `SystemCommand` has no state. Its init and release call no external function, so a `with` that names it, or `Process`, reaches no external function of it until `run` is called (`[ext.decl]`).
-- The `run` of `TestCommand` appends the request to the end of `received` and then calls `respond` with the request and the length of `received` before the append. It resumes at once: with `output` for `Ran`, and with ProgramNotFound, OutputTooLarge (with the `max_output` of the request as `limit`) or CommandFailure (with `message`) for `NotFound`, `TooLarge` and `CannotStart`. The `program` of each error is that of the request. When `respond` returns None, it is a defect (``TestCommand has no answer for `<command>` ``), where `<command>` is the program followed by the arguments, each word written as in the line ``running `<command>` `` of `[cmd.build]`. It does not check the request for the cases of the table above: only `respond` decides the result. It behaves the same on every platform, Windows included.
+- The `run` of `TestCommand` appends the request to the end of `received` and then calls `respond` with the request and the length of `received` before the append. It answers on the spot: with `output` for `Ran`, and with ProgramNotFound, OutputTooLarge (with the `max_output` of the request as `limit`) or CommandFailure (with `message`) for `NotFound`, `TooLarge` and `CannotStart`. The `program` of each error is that of the request. When `respond` returns None, it is a defect (``TestCommand has no answer for `<command>` ``), where `<command>` is the program followed by the arguments, each word written as in the line ``running `<command>` `` of `[cmd.build]`. It does not check the request for the cases of the table above: only `respond` decides the result. It behaves the same on every platform, Windows included.
 
 impl (`[trait.derive]`): `Request`, `ExitStatus`, `Output` and `Answer` have `derive Eq, Show`. Every error has `derive Show`. What Show writes for a `Request` is not specified, and MAY change when a field is added to it.
 
@@ -1188,7 +1173,7 @@ The platform layer and the test layer (`[lib.layers]`). Handles only text (UTF-8
 | `remove` | `suspend fn remove(path: String) -> () fails FileNotFound \| FileAccessDenied \| DirectoryNotEmpty \| FileSystemFailure` | Deletes a file or an empty directory |
 | `SystemFileSystem` | `handler SystemFileSystem: FileSystem` | `node:fs/promises` on JS. On native, it calls the POSIX functions synchronously inside an external function and completes immediately (other fibers are also stopped during reads and writes). Has no state |
 | `TestFiles` | `type TestFiles(files: List[(String, String)], directories: List[String])` | The state of TestFileSystem. files is in path order. The ancestors of files and directories are also treated as directories |
-| `TestFileSystem` | `handler TestFileSystem: FileSystem` | Kept in `State[TestFiles]` and resumes immediately. Errors follow the same rules as SystemFileSystem. Does not raise FileAccessDenied, InvalidText, or FileSystemFailure |
+| `TestFileSystem` | `handler TestFileSystem(files: use State[TestFiles]): FileSystem` | Kept in the state `files`, whose capability init takes (`TestFileSystem(files:)`), and answers on the spot. Errors follow the same rules as SystemFileSystem. Does not raise FileAccessDenied, InvalidText, or FileSystemFailure |
 
 - The System handler requires the host kind `ProcessHost` (`[effect.host-kind]`).
 - SystemFileSystem maps host errors as follows. ENOENT and ENOTDIR are FileNotFound, EACCES and EPERM are FileAccessDenied, and everything else is FileSystemFailure (message is the host's text). However, EISDIR in read_text, write_text, and append_text is IsADirectory; ENOTDIR in list_directory is NotADirectory; ENOTDIR and EEXIST in create_directory are NotADirectory; and ENOTEMPTY and EEXIST in remove are DirectoryNotEmpty.
@@ -1214,7 +1199,7 @@ fn show(path: String) {
 
 ### Std.Path (`std/path.emel`) `[api.std.path]`
 
-The value layer (`[lib.layers]`). Pure functions that build path strings. Only `/` is a separator. No normalization. A trailing `/` is ignored.
+The value layer (`[lib.layers]`). Pure functions that build path strings. Only `/` is a separator, on every platform; `\` is an ordinary character (`parent("a\\b.txt")` is `None`). No normalization. A trailing `/` is ignored.
 
 | Function | Signature | Implementation | Description |
 |---|---|---|---|
@@ -1230,7 +1215,7 @@ The value layer (`[lib.layers]`). Pure functions that build path strings. Only `
 
 | Declaration | Contents | Description |
 |---|---|---|
-| `Platform` | `layer Platform { SystemConsole, SystemClock, SystemRandom, SystemHttp }` | The System handlers that every host has. Requires no host kind. To replace some of them, list the replacements after it, as in `with Platform(), TestClock { ... }` |
+| `Platform` | `layer Platform { SystemConsole, SystemClock, SystemRandom, SystemHttp }` | The System handlers that every host has. Requires no host kind. To replace some of them, list the replacements after it, as in `with Platform(), TestClock(now:) { ... }`, where `now` is the capability of a State (`[effect.state]`) |
 
 - The order of the list has no meaning (`[effect.layer]`). SystemClock and SystemHttp require Async, so Async remains in the R of `with Platform() { ... }`. Every handler of the layer requires `Io` (`[effect.host-access]`), so `Io` remains too. In main and test functions, the runtime provides both.
 
@@ -1256,20 +1241,23 @@ import Std.State.{State}
 
 @test
 fn greets() {
-  with State([]), TestConsole {
-    greet(1)
-    lines <- State[List[String]]
-    assert lines.get() == ["Hello, 1!"]
+  with out = State([]), err = State([]) {
+    with TestConsole(out:, err:) { greet(1) }
+    assert out.get() == ["Hello, 1!"]
+    assert err.get() == []
   }
 }
 
 @test
 fn waits() {
-  with State(Instant.from_unix_milliseconds(0)), TestClock {
-    clock <- Clock
-    clock.sleep(1000)
-    time <- State[Instant]
-    assert Instant.to_unix_milliseconds(time.get()) == 1000
+  with now = State(Instant.from_unix_milliseconds(0)) {
+    with TestClock(now:) {
+      clock <- Clock
+      clock.sleep(1000)
+    }
+    assert Instant.to_unix_milliseconds(now.get()) == 1000
   }
 }
 ```
+
+- The test handlers take the capabilities of their states as arguments of init (`[effect.state]`). The states of several test handlers are opened in one with, and the handlers are listed in the with inside it (`with now = State(...), out = State([]), err = State([]) { with TestClock(now:), TestConsole(out:, err:) { ... } }`).

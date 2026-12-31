@@ -14,6 +14,7 @@ The specification of Emela (the language, the standard library, the targets and 
 | `proposals/vetoed/<slug>.md` | Proposals adopted by the Core team and then vetoed |
 | `proposals/drafts/` | Local drafts. Not committed (`.gitignore`) |
 | `tools/spec` | The tool that looks up the specification and checks proposals (`spec`, below) |
+| `model/` | A Lean 4 model of the rules of effects and handlers, with tests and a proof of soundness (`model/README.md`). Evidence for reviews; it is not the specification |
 | `TEMPLATE.md` | The template of a proposal |
 
 The tool is an Emela program: `emela run tools/spec -- <command>`, for example `show effect.handler`, `refs effect.handler`, `proposals effect.handler`, `check` and `ready <slug>`. Without arguments it lists its commands.
@@ -29,6 +30,8 @@ Write one for a change that alters meaning (`spec/README.md`, "Changing the spec
 - deciding a question in `spec/open-questions.md`
 
 A typo, a wording fix, or an inconsistency whose answer is fixed by the rest of the specification needs no proposal. It is a pull request here that changes only `spec/`, reviewed and merged the same way, and it is not recorded in `spec/history.md`.
+
+A change that a proposal has already decided for a later version, such as making an experimental feature stable, needs no new proposal either. Unlike the above, it alters meaning, so its pull request adds an entry to `spec/history.md` that names the sections it changes and the proposal that decided it.
 
 A problem that is not yet shaped as a proposal (a gap, a request, an idea to discuss) can be filed as an issue in this repository first. When it becomes a proposal, its pull request refers to the issue.
 
