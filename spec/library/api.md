@@ -594,82 +594,86 @@ fn main() {
 
 ### Std.Reactive (`std/reactive.emel`) `[api.std.reactive]`
 
-Experimental (`reactive`). States, and computations that are run again when a state that they read is written. It is for libraries that keep something, a screen for example, in step with states. Where the feature is not enabled, the module does not exist, and an import of it is E2004.
-
-What a program that uses such a library sees:
+Experimental (`reactive`). Values, and computations that are run again when a value that they read is written. It is for libraries that keep something, a screen for example, in step with values. Where the feature is not enabled, the module does not exist, and an import of it is E2004.
 
 | Declaration | Signature | Implementation | Description |
 |---|---|---|---|
-| `ReadState` | `effect ReadState[S] { fn get() -> S }` | Emela | Reads a state. A computation that calls `get` follows the state |
-| `WriteState` | `effect WriteState[S] { fn set(ticket: EventTicket, value: S) -> (); fn update(ticket: EventTicket, f: fn(S) -> S) -> () }` | Emela | Writes a state |
-| `EventTicket` | `opaque type EventTicket uses Reactive` | Emela | The permission to write states, which `turn` gives |
-| `Reactive` | `effect Reactive` | Emela | Provided by `run`. Its operation is for this module only |
-
-What a library uses:
-
-| Declaration | Signature | Implementation | Description |
-|---|---|---|---|
-| `Scope` | `opaque type Scope` | Emela | What was kept for a part of what is shown, and ends with it |
-| `run` | `run[A, E, R](f: fn(Scope) -> A fails E uses { Reactive, R }) -> A fails E uses { Async, R }` | Emela | Runs `f` with a scope that ends with it |
-| `within` | `within[A, E, R](scope: Scope, f: fn(Scope) -> A fails E uses { R }) -> A fails E uses { R }` | Emela | Runs `f` with a scope of its own that ends with it |
-| `inner` | `inner(scope: Scope) -> Scope` | Emela | A scope that ends with `scope`, or before it |
-| `apart` | `apart(scope: Scope) -> Scope` | Emela | A scope that does not end with `scope` |
-| `end_with` | `end_with(scope: Scope, inner: Scope) -> ()` | Emela | Ends `inner` when `scope` ends |
-| `end` | `end(scope: Scope) -> ()` | Emela | Ends what was kept in `scope`, the last first. The scope is empty then, and can be used again |
-| `on_end` | `on_end[R: Immediate](scope: Scope, f: fn() -> () fails {} uses { R }) -> () uses { R }` | Emela | Calls `f` when `scope` ends |
-| `Writable` | `handler Writable[S]: ReadState[S] + WriteState[S]`, opened as `Writable(scope: Scope, initial: S)` | Emela | A new state |
-| `Readable` | `handler Readable[S]: ReadState[S]`, opened as `Readable(held: Held[S])` | Emela | A state that is read, and that something else decides |
-| `Held` | `opaque type Held[S]` | Emela | A value that computations follow |
-| `held` | `held[S](scope: Scope, value: S) -> Held[S]` | Emela | A new value |
-| `get` | `get[S](held: Held[S]) -> S` | Emela | The value. The computation that calls it follows the value |
-| `peek` | `peek[S](held: Held[S]) -> S` | Emela | The value, without following it |
-| `put` | `put[S](held: Held[S], value: S) -> ()` | Emela | Sets the value, also when it is the same |
-| `forget` | `forget[S](held: Held[S]) -> ()` | Emela | Nothing follows the value any more |
-| `Reads` | `opaque type Reads` | Emela | The states that a computation read |
+| `Reactive` | `effect Reactive` | Emela | Values are made, read and written here. Provided by `run`. Its operation is for this module only |
+| `Happening` | `effect Happening` | Emela | Something that happened can be handled here. Provided by `run`, and to `f` of `listen`. Its operation is for this module only, and is a suspend fn, so the effect is not Immediate |
+| `EventTicket` | `opaque type EventTicket uses Happening` | Emela | Given by `turn` for as long as something that happened is handled |
+| `Scope` | `opaque type Scope[R]` | Emela | A place for what is done later, which ends. `R` is what may be used then |
+| `OwnedScope` | `opaque type OwnedScope[R]` | Emela | A scope together with what is kept in it. Without it, nothing keeps that |
+| `Jobs` | `opaque type Jobs[R]` | Emela | The permission to start tasks. `R` is what they may use |
+| `run` | `run[A, E, R](f: fn(Scope[{ Reactive, Happening, R }], Jobs[{ Reactive, R }]) -> A fails E uses { Reactive, Happening, R }) -> A fails E uses { Async, R }` | Emela | Runs `f` with a scope that ends with it, and waits for the tasks that were started |
+| `within` | `within[M, A, E, R](scope: Scope[{ M }], f: fn(Scope[{ R }]) -> A fails E uses { R }) -> A fails E uses { R }` | Emela | Runs `f` with a scope of its own that ends with it |
+| `inner` | `inner[R](scope: Scope[{ R }]) -> Scope[{ R }]` | Emela | A scope that ends with `scope`, or before it |
+| `apart` | `apart[R](scope: Scope[{ R }]) -> OwnedScope[{ R }]` | Emela | A scope that does not end with `scope` |
+| `scope` | `scope[R](own: OwnedScope[{ R }]) -> Scope[{ R }]` | Emela | The scope |
+| `end_with` | `end_with[M, R](scope: Scope[{ R, M }], inner: OwnedScope[{ R }]) -> ()` | Emela | Ends `inner` when `scope` ends |
+| `narrowed` | `narrowed[M, R](scope: Scope[{ R, M }]) -> Scope[{ R }]` | Emela | The same scope, for what uses less |
+| `end` | `end[M](scope: Scope[{ M }]) -> ()` | Emela | Ends what was kept in `scope`, the last first. The scope is empty then, and can be used again |
+| `on_end` | `on_end[M, R: Immediate](scope: Scope[{ R, M }], f: fn() -> () fails {} uses { R }) -> () uses { R }` | Emela | Calls `f` when `scope` ends |
+| `spawn` | `spawn[T, M, R](jobs: Jobs[{ R, T }], scope: Scope[{ M }], f: fn() -> () fails {} uses { Async, R }) -> () uses { R }` | Emela | Runs `f` as a task, which is interrupted when `scope` ends |
+| `Held` | `opaque type Held[S]` | Emela | A value that can be written, and that computations follow |
+| `held` | `held[M, S](scope: Scope[{ M }], value: S) -> Held[S] uses { Reactive }` | Emela | A new one. It does not end with `scope` |
+| `get` | `get[S](held: Held[S]) -> S uses { Reactive }` | Emela | The value. The computation that calls it follows the value |
+| `peek` | `peek[S](held: Held[S]) -> S uses { Reactive }` | Emela | The value, without following it |
+| `put` | `put[S](held: Held[S], value: S) -> () uses { Reactive }` | Emela | Sets the value, also when it is the same |
+| `forget` | `forget[S](held: Held[S]) -> () uses { Reactive }` | Emela | Nothing follows the value any more |
+| `Reads` | `opaque type Reads` | Emela | The values that a computation read |
 | `is_empty` | `is_empty(reads: Reads) -> Bool` | Emela | Whether nothing was read, so that the result does not change |
-| `compute` | `compute[A, R: Immediate](scope: Scope, f: fn() -> A fails {} uses { R }) -> (A, Reads) uses { R }` | Emela | Runs `f`, and returns its result and what it read |
-| `follow` | `follow[A, B, Q: Immediate, R](scope: Scope, reads: Reads, f: fn() -> A fails {} uses { Q }, from: B, next: fn(B, A) -> B fails {} uses { R }) -> () uses { Q, R }` | Emela | Runs `f` again when one of `reads` changes, and gives its result to `next`, with what `next` returned the last time, at first `from` |
-| `memo` | `memo[S: Eq, R: Immediate](scope: Scope, f: fn() -> S fails {} uses { R }) -> Held[S] uses { R }` | Emela | The result of `f`. What follows it is run only when the result is another one |
-| `turn` | `turn[A, R: Immediate](scope: Scope, f: fn(EventTicket) -> A fails {} uses { R }) -> A uses { Reactive, R }` | Emela | Calls `f` with a ticket |
-| `settle` | `settle(scope: Scope) -> ()` | Emela | Runs what follows the states that changed, until nothing is left |
-| `spawn` | `spawn[R](scope: Scope, f: fn() -> () fails {} uses { Async, R }) -> () uses { R }` | Emela | Runs `f` as a task, which is interrupted when `scope` ends |
-| `rest` | `rest(scope: Scope) -> () uses { Async }` | Emela | Waits until the task is interrupted |
-| `fetched` | `fetched[K, V, Q: Immediate, R](scope: Scope, key: fn() -> K fails {} uses { Q }, work: fn(K) -> V fails {} uses { Async, R }) -> Held[Option[V]] uses { Q, R }` | Emela | What `work` returns for the result of `key`, and None until it does |
-| `listen` | `listen[R: Immediate](scope: Scope, id: Int, f: fn() -> () fails {} uses { R }) -> () uses { R }` | Emela | Calls `f` each time that `id` happens, until `scope` ends. There is one for each `id` |
-| `happened` | `happened(scope: Scope, id: Int) -> ()` | Emela | `id` happened. Does nothing when nothing listens to it |
+| `compute` | `compute[M, A, R: Immediate](scope: Scope[{ M }], f: fn() -> A fails {} uses { R }) -> (A, Reads) uses { R }` | Emela | Runs `f`, and returns its result and what it read |
+| `once` | `once[M, A, R: Immediate](scope: Scope[{ M }], f: fn() -> A fails {} uses { R }) -> A uses { R }` | Emela | Runs `f`. What it reads is not followed, also when a computation calls this |
+| `follow` | `follow[M, A, B, Q: Immediate, R](scope: Scope[{ Q, R, M }], reads: Reads, f: fn() -> A fails {} uses { Q }, from: B, next: fn(B, A) -> B fails {} uses { R }) -> () uses { Q, R }` | Emela | Runs `f` again when one of `reads` changes, and gives its result to `next`, with what `next` returned the last time, at first `from` |
+| `Memo` | `opaque type Memo[S, R]` | Emela | The result of a computation that runs for those that read it. `R` is what the computation uses |
+| `memo` | `memo[M, S: Eq, R: Immediate](scope: Scope[{ M }], f: fn() -> S fails {} uses { R }) -> Memo[S, { R }] uses { Reactive, R }` | Emela | The result of `f`. What follows it is run only when the result is another one |
+| `while_read` | `while_read[M, A, S, Q: Immediate, R: Immediate](scope: Scope[{ R, M }], it: Held[S], reads: Reads, f: fn() -> A fails {} uses { Q }, next: fn(A) -> () fails {} uses { R }) -> Memo[S, { Q }] uses { Reactive, Q, R }` | Emela | The value of `it`. While something follows this, `f` is run again when one of `reads` changes, and its result is given to `next`, which can `put` what `it` is from then on |
+| `result` | `result[S, R: Immediate](memo: Memo[S, { R }]) -> S uses { Reactive, R }` | Emela | The result now. The computation that calls it follows the result |
+| `settle` | `settle[M](scope: Scope[{ M }]) -> ()` | Emela | Runs what follows the values that were written, until nothing is left |
+| `turn` | `turn[M, A, R: Immediate](scope: Scope[{ M }], f: fn(EventTicket) -> A fails {} uses { R }) -> A uses { Happening, R }` | Emela | Calls `f` with a ticket |
+| `listen` | `listen[M, R: Immediate](scope: Scope[{ R, M }], id: Int, f: fn() -> () fails {} uses { Happening, R }) -> () uses { R }` | Emela | Calls `f` each time that `id` happens, until `scope` ends. There is one for each `id` |
+| `happened` | `happened[M](scope: Scope[{ M }], id: Int) -> ()` | Emela | `id` happened. Does nothing when nothing listens to it |
 
 ```emel
 import Std.Reactive
-import Std.Reactive.{ReadState, Writable}
-
-fn total(count: use ReadState[Int]) -> Int {
-  count.get() * 500
-}
 
 fn main() {
-  Reactive.run(|scope| {
-    with count = Writable(scope, 1) {
-      (first, reads) = Reactive.compute(scope, || total(count))
-      _ = dbg(first) # 500
-      Reactive.follow(scope, reads, || total(count), (), |_, now| {
-        _ = dbg(now) # 1000
-        ()
-      })
-      Reactive.turn(scope, |ticket| count.update(ticket, |n| n + 1))
-      Reactive.settle(scope)
-    }
+  Reactive.run(|scope, _| {
+    count = Reactive.held(scope, 1)
+    total = || Reactive.get(count) * 500
+    (first, reads) = Reactive.compute(scope, total)
+    _ = dbg(first) # 500
+    Reactive.follow(scope, reads, total, (), |_, now| {
+      _ = dbg(now) # 1000
+      ()
+    })
+    Reactive.put(count, 2)
+    Reactive.settle(scope)
   })
 }
 ```
 
-- A computation is a function given to `compute`, `follow`, `memo` or as `key` of `fetched`. Its R is Immediate. It has no ticket: a ticket cannot leave the function that `turn` gives it to (E4405, `[effect.escape]`), and a computation cannot call `run` to get one, since `run` uses Async (E4302).
-- A computation follows the states that it read the last time that it ran, by `get` of ReadState or by `Reactive.get`. `follow` does nothing when `reads` is empty.
-- A write, by a ticket or by `put`, runs no computation. `settle` runs those that follow what was written. It runs them in the order in which `follow` was called (`memo` and `fetched` call it), also those that become due while it runs. So one that reads only states made before it runs at most once in a `settle`.
-- The functions that are kept (`f` and `next` of `follow`, and `f` of `on_end`, `listen` and `spawn`) run with the handlers of the place where they were given, wherever they are run from.
-- `next` MAY have effects that wait in its R, for the tasks that it starts. It MUST NOT wait itself.
-- When a scope ends, the computations kept in it do not run again, its tasks are interrupted, and the scopes that end with it end.
-- When `key` of `fetched` has another result, the value is None again, and what `work` returns for the key before is discarded.
-- The function given to `turn` MUST NOT keep anything in a scope from outside of it, since what is kept could hold the ticket. It is a defect, with the message ``Reactive: `turn` cannot keep anything in a scope from outside of it``. It can keep things in a scope that it opens with `within`.
+Values and computations:
+
+- A computation is a function given as `f` to `compute`, `follow`, `memo` or `while_read`. Its R is Immediate.
+- A computation follows the values that it read the last time that it ran, by `get` or `result`. `follow` does nothing when `reads` is empty.
+- `put` runs no computation. `settle` runs those that follow what was written. It runs them in the order in which `follow` was called (`memo` and `while_read` count as a call of it), also those that become due while it runs.
+- When no `next` puts a value that a computation before it in this order follows, each computation runs at most once in a `settle`, and none reads a result that is worked out from what a value was before.
+- A computation, or its `next`, that puts a value which the computation follows makes it due again. A `settle` in which this has no end does not return. A library that gives programs a way to write asks for an EventTicket there, which no computation has.
+- A computation MUST NOT read a Held or a Memo that was made while it runs, because another one is made each time that it runs. It is a defect, with the message `Reactive: a computation reads a value that was made while it runs`. Inside `once`, it is allowed.
+- `f` of `memo` and of `while_read` runs only for those that read the result. When something that it read changes while nothing follows the result, it stops following, and when the result is read the next time, it starts again. After `scope` has ended, `f` of `memo` runs each time that the result is read, and `f` of `while_read` does not run.
+
+Scopes:
+
+- The functions that are kept (`f` and `next` of `follow`, `next` of `while_read`, and `f` of `on_end`, `listen` and `spawn`) run with the handlers of the place where they were given, wherever they are run from. What they use is in the `R` of the scope or of the Jobs, so a handler that ends before is a compile error (E4405, `[effect.escape]`, or E4301).
+- What `f` of `memo`, and of `while_read`, uses is in the `R` of the Memo instead, and so in the R of the function that calls `result`.
+- When a scope ends, the computations kept in it do not run again, its tasks are interrupted, and the scopes that end with it end. What is kept in a scope after its end ends at once.
+- The end of a scope does not wait for its tasks. `run` does. So a task uses what was open when `run` was called, and nothing that is opened inside of it.
+- `next` of `follow` MAY have effects that wait in its R, for the tasks that it starts. It MUST NOT wait itself.
+
+Tickets:
+
+- A ticket is a value of the capability of `Happening` that `turn` provides. It cannot leave the function that `turn` gives it to, and what is kept in a scope from outside of that function cannot use it (E4405). A computation cannot use it, since `Happening` is not Immediate (E4302). What is kept in a scope that the function opens with `within` can.
 
 ### Std.Console (`std/console.emel`, `std/console.c`) `[api.std.console]`
 
