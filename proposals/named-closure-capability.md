@@ -12,13 +12,13 @@ related: [capability-type, local-fn, closure-r-by-caller]
 
 ## Summary
 
-A closure or a local fn whose parameter has a written capability-bound type (`type Ticket uses Desk`) takes a value of any capability of Desk, as long as it does not keep it. Today all its uses together take those of one capability, so a closure that is given a name cannot be used twice where the same closure written in place at each use can.
+A closure or a local fn whose parameter has a written capability-bound type (`type Ticket uses Desk`) takes a value of any capability of Desk, as long as it does not keep it and no parameter is a capability itself (`c: use Db`). Today all its uses together take those of one capability, so a closure that is given a name cannot be used twice where the same closure written in place at each use can.
 
 ```emel
 type Ticket(n: Int) uses Desk
 
 fn pressed[Q](f: fn(Ticket) -> () fails {} uses { Q }) -> () uses { Q } {
-  with desk = Counter() {
+  with desk = Counter {
     f(desk.stamp())
   }
 }
@@ -38,7 +38,7 @@ fn main() {
 
 - `[type.rules]` quantifies a capability-bound type in a parameter of a function type (`fn(Ticket) -> ()`), and a closure written where such a type is expected receives an unknown set. A closure without an expected type is not quantified: "the set of its parameter is an ordinary set variable decided by its uses". So `pressed(|t| ...)` compiles any number of times, and `add = |t: Ticket| ...` with two calls of `pressed(add)` is E4405: each call has a capability of its own, and the one set of the parameter cannot be both. With one call it compiles.
 - The message says that a capability leaves a function, although nothing in the program lets it leave. Giving a name to an expression, or using the name once more, changes whether the program compiles.
-- The workaround is to write the closure at each place, or a top-level fn that takes what the closure captures as parameters. A handler of an event that two buttons share is where this is met: each press gives a ticket of its own.
+- The workarounds are to write the whole function type at the binding (`add: fn(Ticket) -> () = |t| ...`), which cannot be done for a local fn, to write the closure at each place, or to write a top-level fn that takes what the closure captures as parameters. A handler of an event that two buttons share is where this is met: each press gives a ticket of its own.
 
 ## Proposal
 
@@ -50,7 +50,7 @@ None.
 
 In `[type.rules]`, for a closure without an expected type and for a local fn:
 
-- When its parameters have written types that contain a capability-bound type and no capability type, each set of these types is quantified, as at a function type written with the same parameters, if the closure does not let the set leave: it is not in the type of the result, not in the error type, and not in a type fixed outside the closure.
+- When its parameters have written types that contain a capability-bound type and no capability type, each set of these types is quantified, as at a function type written with the same parameters, if the closure does not let the set leave: it is in neither the type of the result nor a type fixed outside the closure. An error cannot hold it (`[error.decl]`).
 - Otherwise the sets are ordinary set variables decided by the uses, as today.
 - When a definition has an error with its closures quantified by this rule, and has none with none of them quantified, none is. This is for a use that needs two closures to have one type (`[none, both]` with `none = |t: Ticket| []` and `both = |t: Ticket| [t]`).
 - A call of a closure that is quantified takes the set of each argument, as a call of a function of a quantified type does.
@@ -71,7 +71,7 @@ None.
 
 ## Diagnostics
 
-- [ ] E4405: where a closure that is not quantified is placed at a quantified function type, the help is ``= help: a closure with a name takes a value of any capability if the type of its parameter is written: `add = |t: Ticket| ...` `` when the type is not written.
+- [ ] E4405: where a closure that was bound to a name without the types of its parameters written is placed at a function type whose parameters have a capability-bound type and no capability type, the help is ``= help: a closure with a name takes a value of any capability if the type of its parameter is written: `add = |t: Ticket| ...` ``. A closure written in place has no such help: it is quantified already.
 
 ## Compatibility
 
