@@ -1,6 +1,8 @@
 # 6. Functions and expressions `[fn]`
 
-There is one form of call, `name(arguments)`, and functions and constructors follow the same rules. Every syntactic element is an expression; the only statement is a binding.
+There is one form of call, `name(arguments)`, and functions and constructors follow the same rules. Every syntactic element is an expression, except the statements: a binding, an effect alias (`x <- E`, `[effect.use]`) and a local fn (`[fn.local]`).
+
+Experimental (`ensure`). An ensure statement (`[fn.ensure]`) is a statement too.
 
 ## 6.1 Function declarations `[fn.decl]`
 
@@ -14,18 +16,18 @@ fn map[A, B](xs: List[A], f: fn(A) -> B) -> List[B] { ... }
 pub fn find(id: Int) -> User fails NotFound uses { Users } { ... }
 ```
 
-- In a top-level fn and a local fn (6.9), the parameter types are written (omitting them is a compile error (E3006)). In a loop expression (6.8) they are not written; they are inferred. In an anonymous function they can be omitted. In an fn in an impl or a handler they can be omitted as well, since the declaration of the trait or the effect gives them (10.2, 8.4). The return type, `fails`, and `uses` can be omitted. The meaning when they are omitted is defined in 7.4 and 9.3.
+- In a top-level fn and a local fn (6.9), the parameter types are written (omitting them is a compile error (E3006)). In a loop expression (6.8) they are not written; they are inferred. In an anonymous function they can be omitted. In an fn in an impl or a handler they can be omitted as well, since the declaration of the trait or the effect gives them (10.2, 8.4; and in the implementation of a `dyn handler` member, `[effect.dyn-handler]`). The return type, `fails`, and `uses` can be omitted. The meaning when they are omitted is defined in 7.4 and 9.3.
 - A call determines the type parameters of a top-level fn only from the type of the fn: the parameter types, the return type, the fails clause and the uses clause, including inside function types and in the type arguments of named types. When the return type, the fails clause or the uses clause is omitted, the inferred one is used (in `fn f[A](x: Int) { none: Option[A] = None; none }` the return type is inferred as `Option[A]`, so A appears in it). A type parameter that does not appear in the type of the fn is never determined, so the compiler warns (W3002) at that type parameter in the list. A bound (`[A: Show]`) and type annotations inside the body do not count as appearing. Ordinary type parameters and set type parameters are treated alike.
 - The body is a block, and the value of the last expression is the return value. There is no `return`.
 - An anonymous function is written `|x| x + 1`. The parameters are written between `|` and `|`, separated by `,` (`|acc, x| acc + x`). An anonymous function without parameters is written with the token `||` (`|| fetch(1)`). Parameter types can be omitted. There is no annotation of the return type.
 - The body is one expression and extends as far to the right as possible: it includes `|>`, binary operators, and postfix `match` and `escape`. It ends where an expression ends: at a `,` or a closing bracket, at the end of a statement, and at the end of an arm. A body of several statements is a block, `|x| { ... }`. A `{` after the parameter list always starts a block, because records and constructors are written with parentheses (5.1).
 - Since the body takes everything to its right, an anonymous function that is called, piped, or used as the left operand of an operator is enclosed in parentheses (`(|x| x + 1)(2)`).
 - `fn` is written only in declarations, local fns (6.9) and function types. `fn(...)` in an expression is a compile error (E1405).
-- A parameter of an anonymous function, and of an fn in an impl or a handler (10.2, 8.4), can be a pattern instead of a name (`|(key, value)| ...`, `|acc, _| acc`, `|Request(url:, ..)| url`). A type, when written, comes after the pattern (`|(a, b): (Int, Int)| a + b`).
+- A parameter of an anonymous function, and of an fn in an impl or a handler (10.2, 8.4; and of the implementation of a `dyn handler` member, `[effect.dyn-handler]`), can be a pattern instead of a name (`|(key, value)| ...`, `|acc, _| acc`, `|Request(url:, ..)| url`). A type, when written, comes after the pattern (`|(a, b): (Int, Int)| a + b`).
   - A parameter pattern is limited, as for bindings, to patterns that always match (6.3, E3108).
-  - `|p| body` means the same as `|t| { p = t; body }`, and `fn f(p) body` in an impl or a handler the same as `fn f(t) { p = t; body }`. Parameters are matched from left to right. Binding the same name in two parameters is a compile error (E2109).
+  - `|p| body` means the same as `|t| { p = t; body }`, and `fn f(p) body` in an impl or a handler the same as `fn f(t) { p = t; body }` (and `dyn handler M(p) body`, implementing a member, the same as `dyn handler M(t) { p = t; body }`). Parameters are matched from left to right. Binding the same name in two parameters is a compile error (E2109).
   - Inside the parameter list of an anonymous function, a `|` at bracket depth zero closes the list. A parameter type whose error set has two or more items is enclosed in parentheses (`|f: (fn() -> Int fails Timeout | Refused)| f()`).
-  - The parameters of top-level fns, local fns, and operations of traits and effects are limited to names. This is because a parameter name also serves as the label of a named argument (6.2). Values of anonymous functions have no parameter names and are called by position only (6.2), and an fn in an impl or a handler is called with the labels of the declaration it implements (10.2, 8.2), so making their parameters patterns loses nothing.
+  - The parameters of top-level fns, local fns, and operations of traits and effects are limited to names. This is because a parameter name also serves as the label of a named argument (6.2). Values of anonymous functions have no parameter names and are called by position only (6.2), and an fn in an impl or a handler is called with the labels of the declaration it implements (10.2, 8.2; and a `dyn handler` member is opened with the labels of its declaration, `[effect.dyn-handler]`), so making their parameters patterns loses nothing.
 
 - A top-level fn, a local fn, and a constructor with fields become function values when their names are written without calling them (`List.map(xs, Some)`).
 
@@ -45,8 +47,20 @@ connect(host: "localhost", port: 5432)
 - When the variable name and the argument name are the same, it can be shortened to `NotFound(id:)`. The same holds in patterns: `User(name:)` binds `name`.
 - Constructors with named fields follow the same rule, so both `Circle(1.0)` and `Circle(radius: 1.0)` can be written.
 - Parameter names are part of the public API, and renaming one is a breaking change.
+- Experimental (`default-arguments`). A parameter of a top-level fn can have a default value, written after its type (`port: Int = 5432`). A call that names the fn (a direct call, `x |> f(...)`, `x |> f` and a method call) and does not pass the parameter passes the value of that expression. Any parameter except `self` can have one, in any position. On a parameter of anything other than a top-level fn it is a compile error (E1215).
+- Experimental (`default-arguments`). A default expression is evaluated at each call that leaves the parameter out, after the arguments that are written, and in the order of the parameters. It sees the names of the module of the fn and the type parameters of the fn, and not the other parameters (E2101). It is checked against the type of the parameter for every instantiation of the type parameters. Its E and R are empty (E3201, E4301).
+- Experimental (`default-arguments`). A default value is not part of the type of the fn. A function value has every parameter, and so has an `@export` fn that the host calls (`[ext.export]`).
+- Experimental (`default-arguments`). The module of the call decides whether a parameter can be left out. In a module that does not enable the feature, a call passes every parameter (E3101), also when the fn is in a Pome that enables it (`[module.pome]`).
+
+```emel
+fn connect(host: String, port: Int = 5432, tls: Bool = False) -> String { ... }
+
+connect("localhost")
+connect("localhost", tls: True)
+```
+
 - Named arguments can be used only when calling an fn (a top-level fn or a local fn), the name of a loop expression inside its body (6.8), or a constructor referred to by name, and when calling an operation on a capability value (`log.info(msg: "hi")`, where the argument names are the parameter names in the declaration of the effect operation). Function values such as local variables and lambdas have no parameter names (the function type `fn(A) -> B` has no names), so they can be called with positional arguments only (E3103).
-- A wrong number of arguments is E3101, a label with no matching parameter is E3103, and passing to the same parameter twice is E3104. A call that has a label error (E3103, E3104) does not also get an error for the number of arguments.
+- A wrong number of arguments, or a call that does not pass a parameter without a default value, is E3101, a label with no matching parameter is E3103, and passing to the same parameter twice is E3104. A call that has a label error (E3103, E3104) does not also get an error for the number of arguments.
 
 ## 6.3 Blocks and bindings `[fn.block]`
 
@@ -59,7 +73,7 @@ pairs: List[(String, Int)] = List.zip(names, scores)
 
 - A binding is written `pattern = expr`. There is no declaration keyword. A local fn (6.9) is also a binding of its name.
 - Variables are immutable, and there is no reassignment. Binding the same name again makes the new binding visible from then on.
-- A binding pattern is limited to patterns that always match. The same holds for parameter patterns of anonymous functions and of fns in impls and handlers (6.1). Matching that can fail is written with match. The check is the same as the exhaustiveness check (6.5), and the error shows examples of the missing patterns.
+- A binding pattern is limited to patterns that always match. The same holds for parameter patterns of anonymous functions and of fns in impls and handlers (6.1; and of the implementations of `dyn handler` members). Matching that can fail is written with match. The check is the same as the exhaustiveness check (6.5), and the error shows examples of the missing patterns.
 - Experimental (`ensure`). Matching that can fail can also be written with an ensure statement (`[fn.ensure]`).
 - The value of a block `{ ... }` is the value of its last expression.
 - The statements after a statement in the same block are its rest, and a statement that is not the last of its block is an operation on its rest: the statement and its rest `S` are the same as a match on the value of the statement, and the statement decides which arms hold `S`:
@@ -71,6 +85,17 @@ pairs: List[(String, Int)] = List.zip(names, scores)
 
 - So the names that a binding binds are visible in its rest, and an if or a match written as a statement does not hold its rest: the rest runs after it, whichever branch ran. A local fn is a binding of its name whose name is also visible in its own body (6.9).
 - Experimental (`ensure`). An ensure statement is the statement whose match has an arm without `S` (`[fn.ensure]`).
+- A statement `scoped with items` is a with whose body is its rest: the statement and its rest `S` are the same as the expression `with items { S }` (`[effect.with]`), which becomes the last expression of the block. It has no value and cannot be the last statement of its block (E1117). The items are released when the block ends, those of a later scoped with first.
+
+```emel
+{
+  scoped with hits = State(0)
+  hits.update(|n| n + 1)
+  scoped with misses = State(hits.get() * 10)
+  hits.get() + misses.get()
+}
+```
+
 - Bindings inside a block are not generalized, and neither are local fns. Only top-level functions and consts are polymorphic.
 - A binding of an anonymous function (`f = |x| x + 1`) is not generalized, is called with positional arguments only (6.2), and cannot refer to itself, because the name is visible only after the binding.
 - An anonymous function written as a statement that is not the last statement of its block is a compile error (E1112). Its value is always discarded, so it is never useful. A line that starts with `||` starts such an anonymous function (2.5), so the rule also keeps `x = a⏎|| b`, which once bound `a || b`, from binding `a` and dropping `|| b`.
@@ -182,7 +207,7 @@ The precedence is as follows. Operators higher in the table bind more tightly.
 - The shift amount of the shift functions is Int, even in the versions for the other integer types. A negative shift amount is a defect. A shift amount at least the width of the type (8, 32 or 64) shifts out all bits: `shift_left` and `shift_right_unsigned` give 0, and `shift_right` gives 0 or -1 depending on the sign (the amount is not taken modulo the width). The result of `shift_right_unsigned` is read as a signed value (`Int.shift_right_unsigned(-1, 0)` is -1).
 - `==` and `!=` can be used on types that satisfy Eq, and ordering comparisons on types that satisfy Ord and on Float, which does not satisfy Ord and whose `<` `<=` `>` `>=` are built-in operators (`[trait.builtin]`).
 - The operand of `!` is a position with the expected type Bool (`[type.rules]`), so its type is Bool or Never. The type of `!x` is Bool.
-- Experimental (`option-error-operators`). Postfix `?`, `?T?` and `!` have Rank 1 precedence (tighter than unary `!x`, comparisons, and `|>`). Thus `!flag_opt!` parses as `!(flag_opt!)`, and `users.find(id)! |> format_user` as `(users.find(id)!) |> format_user`. A postfix operator after a pipeline applies to its last stage only: `s |> Int.parse?ParseError?` is `s |> (Int.parse?ParseError?)`, and `?ParseError?` on the whole pipeline is written `(s |> Int.parse)?ParseError?`. In a comparison, `x == opt!` parses as `x == (opt!)`, not `(x == opt)!`, which would apply `!` to a Bool, and `x == e?T?` parses as `x == (e?T?)`, not `(x == e)?T?`. Both operands of a comparison have the same type, so for `e: A fails T` the first reading needs `x: Result[A, T]` and the second `x: A`; unless an operand has type Never, at most one of them is well typed, and the same holds for `?`. When the written form with `?` or `?T?` is a type mismatch, the help of E3001 suggests the parenthesized form. A line break MUST NOT precede postfix `?` or `!`, or the name or the closing `?` of `?T?` (`[lex.continuation]`).
+- Postfix `?`, `?T?` and `!` have Rank 1 precedence (tighter than unary `!x`, comparisons, and `|>`). Thus `!flag_opt!` parses as `!(flag_opt!)`, and `users.find(id)! |> format_user` as `(users.find(id)!) |> format_user`. A postfix operator after a pipeline applies to its last stage only: `s |> Int.parse?ParseError?` is `s |> (Int.parse?ParseError?)`, and `?ParseError?` on the whole pipeline is written `(s |> Int.parse)?ParseError?`. In a comparison, `x == opt!` parses as `x == (opt!)`, not `(x == opt)!`, which would apply `!` to a Bool, and `x == e?T?` parses as `x == (e?T?)`, not `(x == e)?T?`. Both operands of a comparison have the same type, so for `e: A fails T` the first reading needs `x: Result[A, T]` and the second `x: A`; unless an operand has type Never, at most one of them is well typed, and the same holds for `?`. When the written form with `?` or `?T?` is a type mismatch, the help of E3001 suggests the parenthesized form. A line break MUST NOT precede postfix `?` or `!`, or the name or the closing `?` of `?T?` (`[lex.continuation]`).
 - `a && b` is the same as `if a { b } else { False }`, and `a || b` is the same as `if a { True } else { b }` (`[fn.if]`). So the type of the whole is Bool, and the right side is evaluated only when the left side does not determine the result.
 - Operators cannot be defined for user-defined types. Write a function instead, such as `Money.add(a, b)`.
 - `+` cannot be used to concatenate strings. Use interpolation (`"#{a}#{b}"`) or `String.concat`.
@@ -212,15 +237,25 @@ An if, `&&` and `||` are evaluated as a match (`[fn.if]`, `[fn.operator]`), so b
 
 Experimental (`ensure`). An ensure statement and the rest of its block are evaluated as an if or a match (`[fn.ensure]`), so in a block in tail position, the last expression of the rest and the last expression of the instead block are also tail positions.
 
-- Experimental (`option-error-operators`). The operand of postfix `!` is not a tail position, because the match on its value runs after it. The operand of postfix `?` or `?T?` is inside the target of the escape that the operator stands for (`[error.escape]`), so it is not a tail position either, and the linter treats a call there as a call inside the target of an escape. A call to the name of a loop expression in any of these operands is E3111 (`onto(..)!`, `onto(..)?`, `onto(..)?T?`).
+- The operand of postfix `!` is not a tail position, because the match on its value runs after it. The operand of postfix `?` or `?T?` is inside the target of the escape that the operator stands for (`[error.escape]`), so it is not a tail position either. A call to the function itself there does not look like a tail call, because the type of the whole is not the type of the call. A call to the name of a loop expression in any of these operands is E3111 (`onto(..)!`, `onto(..)?`, `onto(..)?T?`).
 
 The following are not tail positions.
 
 - The body of an anonymous function, the body of a local fn and the body of a loop expression, as positions of the enclosing function (a call there to the enclosing function is not a call to the function itself)
 - The target expression of `escape` (the escape arms can run after it)
-- The body of `with` (the handler's release runs after it)
+- The body of `with` (the handler's release runs after it), and so the rest of a scoped with
 
-The linter warns that a call to the function itself that looks like a tail call inside the target of an escape or the body of a with is "not guaranteed".
+A call to the function itself looks like a tail call when it would be in tail position if the target of an `escape` were in the position of the `escape`, and the body of a `with` in the position of the `with`, at any depth of nesting. `emela lint` reports such a call that is not in tail position, because it is not guaranteed not to consume stack (W3102, `[cmd.lint]`).
+
+```emel
+fn walk(n: Int) -> Int {
+  if n == 0 { 0 } else { with Quiet { walk(n - 1) } } # W3102
+}
+```
+
+- The rule is for top-level fns and local fns. The call can be written with the name, with a pipe into the name (6.7), or as a method call that calls the function (9.4). A call to the name of a loop expression in these positions is E3111 and not W3102. A call inside a function of an impl or a handler to the trait function or the operation that it implements is not reported.
+- Whether the handlers of the `with` have a release makes no difference.
+- A call whose result is bound to a name (`rest = walk(n - 1)`, then `rest`) does not look like a tail call. A recursion that is meant to nest an `escape` or a `with` in each call is written in this way.
 
 A loop expression defines a function that calls itself only in tail position, and calls it in place with initial values.
 
@@ -331,3 +366,32 @@ fn build[K, V](pairs: List[(K, V)], count: Int) -> (Map[K, V], List[(K, V)]) {
   - `c` or `v` is evaluated first. In the pattern form, `g` is evaluated only when `v` matches `P`. Only one of the rest and `B` is evaluated (`[dyn.order]`).
   - The tail positions in the rest and in `B` are those of the block (`[fn.loop]`). A call to the name of a loop expression as the last expression of the rest is a call in tail position.
   - The match of the pattern form is exhaustive by its `_` arm. When `P` always matches and there is no guard, the `_` arm is redundant (W3101). With a guard it is not: `ensure n = count(xs) where n > 0 instead { B }` binds and checks at once.
+
+## 6.11 Markup `[fn.markup]`
+
+Experimental (`markup`). In a `.emelx` file, a tree of calls can be written as markup (`[grammar.markup]`). An element is a call of the fn that its tag names.
+
+```emel
+fn page(user: String) -> String {
+  <div class="page">
+    <h1>Hello, #{user}</h1>
+    <br />
+  </div>
+}
+
+# the same as
+fn page(user: String) -> String {
+  div(class: || "page", children: [
+    || h1(children: [|| text("Hello, #{user}")]),
+    || br(),
+  ])
+}
+```
+
+- `<f a="s" b={e} c />` is the call `f(a: || "s", b: || e, c: || c)`. A tag is looked up as the name of a value, and an attribute is a named argument (`[fn.args]`). An attribute without a value is short for one whose value is the variable of its name.
+- `<f>...</f>` also passes `children`, the list of its children in order, which is empty for `<f></f>`. `<f />` does not pass `children`.
+- `<>...</>` is a call of the fn `fragment` with `children`.
+- A child that is an element `<g />` is `|| g()`, a hole `{e}` is `|| e`, and a run of text is `|| text("...")`, where `#{}` is the interpolation of strings. The names `fragment` and `text` are looked up in scope where the markup is written. If they are not found, it is E2101 at the opening `<>` or at the text.
+- In a run of text, white space that contains a line break is removed at the start and at the end of the run, and becomes one space inside it. Other white space is kept. A run that is empty then is not a child. A hole with only comments (`{# comment` and a `}` on the next line) is as if it were not written: it is not a child, and the text before and after it, with the white space around it, is one run. `"`, `\` and `#` that is not followed by `{` are ordinary characters.
+- The opening and the closing tag have the same name (E1502). The names of tags and attributes are lower names, so they have no `-` and are not reserved words (`[kw.reserved]`, `[kw.future]`): `<input type="text" />` is E1503, and a parameter named `type_` is written `type_="text"`.
+- The types, E, R, the order of evaluation and the diagnostics are those of the calls. An error of an argument is reported at its attribute, and a missing argument at the element.

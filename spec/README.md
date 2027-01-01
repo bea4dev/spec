@@ -50,7 +50,7 @@ Besides its number, every section has a stable name: the `` `[effect.handler]` `
 - All text is normative unless it says otherwise. Informative text starts its section or paragraph with "Informative."
 - "Is a compile error" means the program is rejected at compile time. Abnormal termination at run time is written "is a defect".
 - Requirement keywords are used as described in [`glossary.md`](glossary.md). Statements that describe meaning are in the present tense and are normative without a keyword. Choices left to an implementation are marked "implementation-defined" (`[target.unspecified]`).
-- Code examples use the extension `.emel` and match the output of `emela fmt`.
+- Code examples use the extension `.emel` and match the output of `emela fmt`. Code written within a line of text is shortened: `;` stands for a line break between statements or declarations, although Emela has no semicolons (`[lex.source]`).
 
 ## The specification and the implementation
 
@@ -64,4 +64,5 @@ Besides its number, every section has a stable name: the `` `[effect.handler]` `
 - A change that alters meaning (syntax, typing rules, semantics, adding or removing diagnostics, the commitments of the standard library, observable behavior of targets and tools) is made through a proposal: a draft is refined locally and reviewed in a pull request to emela-lang/spec that adds it to `proposals/` together with its changes to `spec/`; merging the pull request adopts it. The process is in the README of emela-lang/spec.
 - A change that does not alter meaning (typos, wording, added examples, reordering sections, resolving an inconsistency whose answer is fixed by the rest of the specification) is made in a pull request to emela-lang/spec without a proposal. It is not recorded in `history.md`.
 - A change made through a proposal is recorded in `history.md` with the proposal's id and the names of the sections it changed.
+- A change that an adopted proposal has already decided for a later version, such as making an experimental feature stable, is made in a pull request without a new proposal. That pull request records it in `history.md` with the id of the proposal and the names of the sections it changed.
 - Run `spec check` (the tool in `tools/spec`) after any change.

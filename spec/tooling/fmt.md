@@ -6,6 +6,7 @@ This section defines the shape of the source the formatter outputs. The formatte
 
 - The line width is 100. Width is counted as display width, and a full-width character counts as 2. A line that does not fit because a string or name is long can exceed the width.
 - A file with a syntax error is not formatted. E1404 (`use` in the place of the uses clause), E1405 (`fn(...)` in an expression) and E1406 (a guard written after `if`) are not syntax errors here: the formatter rewrites them (`[fmt.signature]`, `[fmt.closure]`, `[fmt.block]`). It also rewrites `uses {}` on an external function as `pure fn` (W5001, and E5002 from the minor version after the one that adds `Io`, `[fmt.signature]`).
+- `use E` written as an expression (E4410, and E4402 for a host effect, a host kind or External, `[effect.use]`) is not a syntax error here either, also with `.` or `(` directly after it. The formatter does not rewrite it: the expression is kept as written, and the file is formatted.
 - The formatter re-reads the formatted result and confirms that it has no syntax error and that its token sequence and order of comments match the input, apart from these rewrites. If they do not match, it is an internal error, and the input is not rewritten.
 - Line endings are normalized to LF, trailing whitespace is removed, and the file ends with a single newline. An empty file is output empty.
 - The indentation and width cannot be changed. The formatting options the language server receives (`[lsp.formatting]`) do not change them either.
@@ -16,7 +17,7 @@ This section defines the shape of the source the formatter outputs. The formatte
 - Consecutive blank lines are collapsed into one. Blank lines at the start and end of a file, a block, or a sequence of arms are removed. Blank lines inside sequences such as arguments are also removed.
 - Blank lines between top-level declarations are kept as in the original source (0 or 1). No blank lines are added.
 - One space is placed before and after operators, after `,`, and after `:`. No space is placed before `:`, inside parentheses, or before and after `.` and `..`. Only the braces of an effect set get spaces inside (`uses { Io, Clock }`).
-- Experimental (`option-error-operators`). No space is placed before postfix `?` or `!`, or inside `?T?` (`x?ParseError?`).
+- No space is placed before postfix `?` or `!`, or inside `?T?` (`x?ParseError?`), except that one space separates a `?` from the postfix `?` or `?T?` after it (`x?ParseError? ?Late?`, `[grammar.expr]`).
 - The space between `-` and a number in a pattern is removed (`[fn.match]`).
 - The shorthand of named arguments and field patterns (`id:`) is kept as is. `id: id` is not rewritten to the shorthand either.
 - The `=` of bindings is not aligned, because adding one line would make the surrounding lines part of the diff.
@@ -28,9 +29,11 @@ This section defines the shape of the source the formatter outputs. The formatte
 - The blocks of if, else if, and else are broken together. If any of them is multiline, all of them are multiline.
 - One space is placed on each side of the `<-` of a `for` and before its block (`for x <- xs { ... }`).
 - A `}` followed by `else {` on the next line is normalized to `} else {` (rule 3 of `[lex.continuation]`). However, if the `}` is followed by a trailing comment, `else` is placed on the next line.
-- The formatter rewrites `if` before the guard of a match or escape arm (W1401, E1406) as `where`.
+- The formatter rewrites `if` before the guard of a match or escape arm (E1406) as `where`.
 - Experimental (`ensure`). The formatter writes the `instead` of an ensure statement on the line where the condition, or the value and the guard, end, after one space. However, if that line ends with a trailing comment, `instead` is placed on the next line. The instead block follows the first item of this section. A long ensure statement is broken only by the rules of `[fmt.wrap]` inside the condition, the value or the guard, and inside the instead block: the formatter does not break before `where` or `instead`, or after `=`.
+- The items of a scoped with are formatted by the rule for the items of a with (`[fmt.wrap]`), with the end of the statement in place of the `{`.
 - The `->` of match and escape arms is aligned only among the arms of the same sequence that fit on one line. If alignment makes some arm exceed the width, the arm with the longest head (pattern and guard) is excluded from alignment and alignment is redone. Arms that contain comments are not aligned.
+- `provide { ... }` is formatted as a block of items, like a handler body (`[fmt.decl]`): one space between `provide` and `{`, items one per line (with up to one blank line kept), and `release { ... }` formatted as a block by the first item of this section.
 
 ## Wrapping `[fmt.wrap]`
 
@@ -62,9 +65,10 @@ The signatures of fn declarations and effect operations are formatted as follows
 - The `fails` and `uses` clauses (rule 4 of `[lex.continuation]`) form a single group placed after the parameter sequence. If they do not fit on the line, both are placed on the next line, indented one level (the form in the example of `[lex.continuation]`). If the first line still does not fit, the parameter sequence is broken.
 - When the parameter sequence is broken, the clauses stay on the `)` line as long as they fit there.
 - The `{` of the body is attached to the last line of the signature.
+- Experimental (`default-arguments`). A default value (`[fn.args]`) is written on the line of its parameter, with a space on each side of `=`.
 - The inside of a clause (the `|` sequence of `fails`, the set of `uses`) is not broken, except for things that force a line break, such as a comment inside `uses { ... }`.
 - A uses clause always has braces. The formatter adds them around a bare name (`uses Db` becomes `uses { Db }`, `uses R` becomes `uses { R }`), and rewrites the old clause (E1404: `use Db` becomes `uses { Db }`). Set type arguments of named types are not changed.
-- On an fn declaration that has `@external`, no body, no `suspend` and no `pure`, the formatter removes a uses clause `uses {}` and writes `pure` before `fn` (W5001, and E5002 from the minor version after the one that adds `Io`, `[ext.decl]`). It goes by the written form only: an fn whose `@external` is not among its attributes is not changed. It keeps `@borrowed` on the parameters (W5002). A clause written `use {}` (E1404) is rewritten in the same run. A uses clause with a comment inside is not rewritten, since the formatter keeps every comment (`[fmt.io]`).
+- On an fn declaration that has `@external`, no body, no `suspend` and no `pure`, the formatter removes a uses clause `uses {}` and writes `pure` before `fn` (W5001, and E5002 from the minor version after the one that adds `Io`, `[ext.decl]`). It goes by the written form only: an fn whose `@external` is not among its attributes is not changed. A clause written `use {}` (E1404) is rewritten in the same run. A uses clause with a comment inside is not rewritten, since the formatter keeps every comment (`[fmt.io]`).
 - A signature that fits is put on one line. However, if the original source wrote the clauses on the next line, they stay on the next line even if they fit. If either clause is on the next line, the whole group is broken, so both are lined up on the next line. Line breaks in the parameter sequence of the original source are not kept.
 
 ```emel
@@ -77,7 +81,7 @@ pub fn get(url: String) -> Response
 
 ## Declarations `[fmt.decl]`
 
-- The heads of declarations follow the same rules as fn. Sequences of type parameters, arguments, and fields are written directly after the name, and everything else is separated by one space.
+- The heads of declarations follow the same rules as fn. Sequences of type parameters, arguments, and fields are written directly after the name, and everything else is separated by one space. `dyn handler` declarations and `dyn handler` member declarations follow the signature wrapping rules of `[fmt.signature]` (`->` on the `)` line, `fails` wrapped if needed, one space between `dyn` and `handler`).
 - Attributes are placed one per line. The inside of `@external(js, "x")` is formatted by the same rules as an argument sequence. A field attribute (`@json("n") name: String`) is placed on the same line as the field.
 - The bodies of enum variants, layer handlers, effect, handler, trait, and impl are put one item per line with the separating commas removed if they span multiple lines in the original source (the form in the example of `[data.enum]`). If the original is on one line, they keep the `{ Red, Green, Blue }` form as long as they fit, and become multiline otherwise. Up to one blank line between items is kept.
 - An fn written with `by` (`fn compare by compare_my_float`) is put on one line if it fits. A line break after `by` would end the item (`[lex.continuation]`), so the formatter does not break after `by`, as after the `=` of a binding (`[fmt.wrap]`): an expression that does not fit is broken inside it by the rules of `[fmt.wrap]`.
@@ -96,3 +100,13 @@ pub fn get(url: String) -> Response
 - A comment attached before a declaration, statement, arm, sequence element, operator, or closing bracket is placed in front of it, at that line's indentation.
 - A comment in any other position (before `.` or `escape`, inside type arguments, and so on) is output as is before or after the token it is attached to, with a line break inserted if needed. Those positions are inside brackets or in a continuation position, so inserting a line break does not change how the code is read.
 - `##` documentation comments (`[lex.comment]`) are handled the same as `#` comments.
+
+## Markup `[fmt.markup]`
+
+Experimental (`markup`). `emela fmt` formats `.emelx` files as `.emel` files, and markup as follows.
+
+- The value of a run of text (`[fn.markup]`) does not change. The formatter adds no line break next to text.
+- An opening tag is written on one line, or, when it does not fit, with one attribute on each line, indented one level, and its `>` or `/>` on a line of its own.
+- When there is no line break among the children, they stay on the line of the tags. Otherwise, each line of them is indented one level inside the element. Blank lines among the children are removed.
+- An element that has a comment inside a hole that has an expression is kept as written, and only indented.
+- A hole with only comments stays at its place among the children. The first comment follows the `{`, each further one is on a line of its own, indented one level inside the hole, and the `}` is on a line of its own.
